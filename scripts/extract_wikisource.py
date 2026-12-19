@@ -125,6 +125,53 @@ def parse_book(wt: str) -> list[dict]:
     blocks = [re.sub(r"\s+", " ", b).strip() for b in re.split(r"\n\s*\n+", txt)]
     blocks = [b for b in blocks if b]
 
+    # Book-end location notes ("Among the Quadi at the Granua.",
+    # "This in Carnuntum.") are apparatus, not passage text: the edition sets
+    # them as a short unnumbered paragraph after a book's last numbered section
+    # and hangs an explanatory footnote off it. Two things make this easy to
+    # get wrong: in the wikitext the paragraph comes *first* and its <ref>
+    # after, and an unnumbered paragraph is merged into the section above it,
+    # so the note must be dropped from the block list before sections are
+    # assembled - popping it off the section list afterwards would delete the
+    # whole last section. Only trailing blocks are considered: short verse
+    # lines inside a book are passage text, and some of them carry footnotes.
+    keep = list(range(len(blocks)))
+
+    def inside_center_block(pos: int) -> bool:
+        """True if `pos` falls inside a {{center block|...}} - i.e. quoted verse.
+
+        Book-end location notes are plain paragraphs; short quoted lines that
+        carry a source reference ("So is the race of men." - Homer) are verse
+        set in a centred block and are passage text, never apparatus.
+        """
+        head = wt[:pos]
+        return head.rfind("{{center block|") > head.rfind("}}")
+
+    def hosts_footnote(block: str) -> bool:
+        """True if the source hangs a plain-prose <ref> off this paragraph.
+
+        Matched against the raw wikitext with a window rather than by requiring
+        the <ref> to sit right against a truncated prefix: the note's own tail
+        ("...Granua.") comes between them, and a short note would otherwise
+        match only by accident.
+        """
+        for needle in (re.escape(block), re.escape(block[:12])):
+            for m in re.finditer(needle, wt):
+                if inside_center_block(m.start()):
+                    continue
+                if "<ref" in wt[m.end():m.end() + len(block) + 60]:
+                    return True
+        return False
+
+    while keep:
+        tail = blocks[keep[-1]]
+        if re.match(r"^\d{1,3}\.\s", tail) or len(tail.split()) > 12:
+            break
+        if not hosts_footnote(tail):
+            break
+        keep.pop()
+    blocks = [blocks[i] for i in keep]
+
     sections: list[dict] = []
     for idx, blk in enumerate(blocks):
         m = re.match(r"^(\d{1,3})\.\s+(.*)$", blk)
@@ -134,20 +181,6 @@ def parse_book(wt: str) -> list[dict]:
             sections.append({"section": 1, "text": blk})             # the drop-cap
         else:
             sections[-1]["text"] = (sections[-1]["text"] + " " + blk).strip()
-
-    # Book-end location notes ("Among the Quadi at the Granua.",
-    # "This in Carnuntum.") are apparatus, not passage text: the edition sets
-    # them after the last numbered section. Drop a trailing block that is
-    # short and was immediately followed by an explanatory note in the source.
-    while sections:
-        last = sections[-1]
-        tail = blocks[-1]
-        if re.match(rf"^{last['section']}\.\s", tail) or len(tail.split()) > 12:
-            break
-        if re.search(r"(?s)<ref[^>]*>\s*(?:" + re.escape(tail[:24]) + r")", wt):
-            sections.pop()
-        else:
-            break
 
     for s in sections:
         s["text"] = re.sub(r"\s+", " ", s["text"]).strip()

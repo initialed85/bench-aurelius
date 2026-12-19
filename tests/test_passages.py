@@ -143,6 +143,66 @@ def test_validator_rejects_a_second_invented_entry(canonical: list[dict]) -> Non
     assert validate(doubled), "validator accepted two invented entries"
 
 
+def test_validator_requires_the_appendix_entry(canonical: list[dict]) -> None:
+    """The shipped dataset must carry it; a canonical-only file must say so explicitly."""
+    assert validate(canonical), "validator accepted a dataset with no appendix entry"
+    assert not validate(canonical, require_appendix=False)
+
+
+# --- book-end location notes ------------------------------------------------
+
+# Long's edition closes Books I and II with an editorial note saying where the
+# passage group was composed. It is apparatus, not Marcus, and must not leak
+# into the text (it did, once: 1.17 and 2.17 ended with it).
+LOCATION_NOTES = ("Among the Quadi at the Granua", "This in Carnuntum")
+
+
+def test_no_location_note_leaks_into_the_dataset(canonical: list[dict]) -> None:
+    for p in canonical:
+        for note in LOCATION_NOTES:
+            assert note not in p["literal"], f"{p['id']} literal ends with apparatus: {note}"
+            assert note.lower() not in p["modern"].lower(), \
+                f"{p['id']} modern paraphrases apparatus: {note}"
+
+
+def test_extractor_drops_a_trailing_location_note() -> None:
+    """The note goes, and the section it followed survives intact."""
+    wikitext = '''{{dropinitial|T}}HE substance of my life was from my grandfather Verus.
+
+2. Beginnings are not always auspicious, but the commencement is half divine.
+
+3. Never lose this power of calling the gods to help you.
+
+This in Carnuntum.<ref>Carnuntum was a town of Pannonia.</ref>
+
+==Footnotes==
+{{reflist}}
+'''
+    from extract_wikisource import parse_book
+
+    sections = parse_book(wikitext)
+    assert [s["section"] for s in sections] == [1, 2, 3]
+    assert sections[-1]["text"] == "Never lose this power of calling the gods to help you."
+
+
+def test_extractor_keeps_quoted_verse_that_carries_a_source_note() -> None:
+    """Short verse lines are passage text even when the source footnotes them."""
+    wikitext = '''{{dropinitial|T}}HE substance of my life.
+
+2. To him who is penetrated by true principles even the briefest precept is sufficient.
+
+{{center block|
+"Leaves, some the wind scatters on the ground—<br />
+So is the race of men."<ref>Homer, Il., {{sc|vi.}} 146.</ref>
+}}
+'''
+    from extract_wikisource import parse_book
+
+    sections = parse_book(wikitext)
+    assert [s["section"] for s in sections] == [1, 2]
+    assert "So is the race of men." in sections[-1]["text"]
+
+
 def test_extractor_round_trips_the_committed_dataset() -> None:
     """The committed dataset must equal a fresh extraction from the source."""
     sys.path.insert(0, str(ROOT / "scripts"))

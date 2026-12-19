@@ -65,7 +65,7 @@ COMMENTARY_PATTERNS = [
 ]
 
 
-def validate(passages: object) -> list[str]:
+def validate(passages: object, require_appendix: bool = True) -> list[str]:
     """Return a list of human-readable problems; empty means valid."""
     errors: list[str] = []
     if not isinstance(passages, list):
@@ -177,6 +177,9 @@ def validate(passages: object) -> list[str]:
     if len(appendix_entries) > 1:
         errors.append(f"{len(appendix_entries)} invented entries, expected at most 1 "
                       f"(id {appendix.APPENDIX_ID})")
+    if require_appendix and not appendix_entries:
+        errors.append("no invented appendix entry: the shipped dataset must carry exactly "
+                      f"one (id {appendix.APPENDIX_ID}); run scripts/appendix.py")
     for n, entry in appendix_entries:
         where = f"passage[{n}]"
         for err in appendix.check([entry]):
@@ -188,6 +191,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("passages", nargs="?", default="data/passages.json")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--allow-no-appendix", action="store_true",
+                    help="validate a canonical-only file (e.g. straight out of the extractor)")
     args = ap.parse_args()
 
     path = Path(args.passages)
@@ -197,7 +202,7 @@ def main() -> int:
         print(f"FAIL: cannot read {path}: {exc}")
         return 1
 
-    errors = validate(passages)
+    errors = validate(passages, require_appendix=not args.allow_no_appendix)
     if errors:
         print(f"FAIL {path}: {len(errors)} problem(s)")
         for err in errors[:60]:

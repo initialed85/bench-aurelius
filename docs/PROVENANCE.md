@@ -45,14 +45,14 @@ inferred:
 
 | book | sections | words | | book | sections | words |
 |------|---------:|------:|-|------|---------:|------:|
-| I    | 17 | 2 816 | | VII  | 75 | 4 282 |
-| II   | 17 | 2 335 | | VIII | 61 | 4 480 |
+| I    | 17 | 2 810 | | VII  | 75 | 4 282 |
+| II   | 17 | 2 332 | | VIII | 61 | 4 480 |
 | III  | 16 | 2 805 | | IX   | 42 | 4 211 |
 | IV   | 51 | 4 257 | | X    | 38 | 4 499 |
 | V    | 36 | 4 425 | | XI   | 39 | 3 855 |
 | VI   | 59 | 4 501 | | XII  | 36 | 3 097 |
 |      |    |      | |      |    |      |
-| **total** | **487** | **45 563** | | | | |
+| **total** | **487** | **45 554** | | | | |
 
 The extractor fails loudly if any book's numbering has a gap, so a silent
 re-division is not possible.
@@ -69,7 +69,13 @@ Dropped, because it is apparatus rather than the passage:
 * figure captions and page artefacts (`2em`, stray numbers);
 * the book-end location notes the edition sets after the last section of a
   book ("Among the Quadi at the Granua.", "This in Carnuntum.") - these say
-  where a group of passages was composed, not what Marcus wrote;
+  where a group of passages was composed, not what Marcus wrote. They are
+  dropped from the paragraph list before sections are assembled, since in the
+  source the note comes *before* its explanatory `<ref>` and an unnumbered
+  paragraph would otherwise be merged into the section above it. Quoted verse
+  inside `{{center block|...}}` is kept even when the source footnotes it
+  ("So is the race of men." - Homer): `tests/test_passages.py` covers both
+  directions, because the notes did once leak into 1.17 and 2.17;
 * source citations set beside a quotation (Book XI §§31-32 end with
   "Odyssey, ix. 413." and "Hesiod, Works and Days, 184.");
 * the small-caps setting of each book's opening word, which the source stores
@@ -77,9 +83,9 @@ Dropped, because it is apparatus rather than the passage:
   -> "The substance", not "THE substance").
 
 Continuation paragraphs - where the edition runs a passage on without a new
-number (for example Book IV §49, or the leaf simile running across Book X
-§§37-38) - are joined to the section they belong to, matching how the passage
-reads in the book.
+number (for example the second paragraph of Book IV §49, the leaf simile in
+Book X §34, or the nine rules of Book XI §18) - are joined to the section they
+belong to, matching how the passage reads in the book.
 
 ## The appendix entry
 
@@ -104,15 +110,23 @@ canonical count stays 487. The line "The oil returns on Thursday" is deliberate
 1. **Numbering is contiguous.** Every book runs 1..N with no gaps or repeats
    (checked by the extractor and by `tests/test_passages.py`).
 2. **Same text as an independent edition.** Per-book word counts agree with
-   the Standard Ebooks edition of Long's translation to within -0.74% ..
-   +0.31% for eleven books and +1.45% for Book XI (45 563 vs 45 487 words
-   overall, +0.17%). The Book XI difference is the quoted-source lines noted
-   above.
-3. **Not the truncated sources.** The Internet Classics Archive copy has no
+   the Standard Ebooks edition of Long's translation (its `<p>` prose,
+   headings and footnotes excluded) to within -0.95% .. +0.31% for eleven
+   books and +1.45% for Book XI (45 554 vs 45 487 words overall, +0.15%). The
+   Book XI difference is the quoted-source lines noted above.
+3. **Spot-checked against the raw wikitext.** A seeded random sample of 14
+   passages spanning all twelve books was compared against a fresh
+   `?action=raw` fetch through a *separate* normalisation path from the
+   extractor (unescape + tag strip + template resolution, no shared code):
+   the first and last 60 characters of every sampled `literal` are present in
+   the source verbatim. This is the check that catches apparatus leaking into
+   passage text - an extractor-vs-extractor comparison cannot, because both
+   sides make the same mistake.
+4. **Not the truncated sources.** The Internet Classics Archive copy has no
    section numbering and its Book XII stops early - 2 416 words against 3 097
    in the complete text - so it cannot be the source. Project Gutenberg
    ebook 2680 is the **Casaubon** translation, not Long, and was discarded.
-4. **Cross-checked against the reference app.** 336 passages were sampled from
+5. **Cross-checked against the reference app.** 336 passages were sampled from
    `https://aurelius-random.israel-seymour.chatgpt.site/api/quote` and compared
    word for word: 327 match this dataset exactly. The remaining 9 differ only
    where the app's data is wrong - typos its source does not have ("who snowed"
