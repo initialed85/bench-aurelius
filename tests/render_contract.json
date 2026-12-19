@@ -1,0 +1,143 @@
+{
+  "_comment": [
+    "Rendering contract shared by every candidate stack (prerendered-static or server-rendered).",
+    "Values are GENERATED from data/passages.json on main, never hand-written, so a build",
+    "cannot drift from the dataset. Any implementation must reproduce these strings exactly.",
+    "The invented appendix is deep-linkable and in the random pool, but excluded from the",
+    "public-domain counter and always shown with its own attribution + notice."
+  ],
+  "rules": {
+    "reference_canonical": "Book {RomanNumeral} · {section}  (title-case 'Book', arabic section)",
+    "reference_appendix": "Appendix · {id suffix after the dot}",
+    "author_canonical": "Marcus Aurelius",
+    "author_appendix": "\"Marcus Aurelius Minor, an invented later hand\" (from the dataset attribution field)",
+    "work": "Meditations",
+    "invented_notice_required": true,
+    "counter": "count of entries where invented is not true — computed from data, never hardcoded",
+    "watermark": "Roman numeral of the current book; for the appendix, omit the watermark"
+  },
+  "counter_expected": 487,
+  "total_expected": 488,
+  "cases": [
+    {
+      "id": "1.1",
+      "reference": "Book I · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "2.1",
+      "reference": "Book II · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "3.1",
+      "reference": "Book III · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "4.1",
+      "reference": "Book IV · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "5.1",
+      "reference": "Book V · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "6.1",
+      "reference": "Book VI · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "7.1",
+      "reference": "Book VII · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "8.1",
+      "reference": "Book VIII · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "9.1",
+      "reference": "Book IX · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "10.1",
+      "reference": "Book X · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "11.1",
+      "reference": "Book XI · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "12.1",
+      "reference": "Book XII · 1",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "7.40",
+      "reference": "Book VII · 40",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "12.35",
+      "reference": "Book XII · 35",
+      "author": "Marcus Aurelius",
+      "work": "Meditations",
+      "invented_notice": false,
+      "counter_included": true
+    },
+    {
+      "id": "app.428",
+      "reference": "Appendix · 428",
+      "author": "Marcus Aurelius Minor, an invented later hand",
+      "work": "Meditations",
+      "invented_notice": true,
+      "counter_included": false
+    }
+  ]
+}

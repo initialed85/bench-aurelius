@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!--
+  Markup contract for the passage card.
+
+  This is the DOM both stacks need: under static-first it is the prerendered
+  per-passage file, under a server-rendered option it is the template body.
+  It is kept stack-agnostic on purpose -- no template syntax, no build-time
+  placeholders that only one runtime understands.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meditations — a thought from Marcus Aurelius</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="/">
+    <span class="monogram" aria-hidden="true">M</span>
+    <span class="wordmark">Aurelius</span>
+  </a>
+
+  <div class="header-tools">
+    <p class="counter">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <ellipse cx="12" cy="5.5" rx="8" ry="3"/>
+        <path d="M4 5.5v13c0 1.66 3.58 3 8 3s8-1.34 8-3v-13"/>
+        <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>
+      </svg>
+      <span><span data-counter>487</span> public-domain passages</span>
+    </p>
+
+    <button class="icon-button" type="button" data-theme-toggle aria-label="Switch to light theme" aria-pressed="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.2"/>
+        <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="thought">
+    <!-- Decorative book numeral. Hidden from AT: it duplicates the reference. -->
+    <span class="watermark" aria-hidden="true">XII</span>
+
+    <article class="card">
+      <p class="kicker">A thought from Meditations</p>
+
+      <span class="quote-mark" aria-hidden="true">&ldquo;</span>
+
+      <blockquote class="passage">
+        <p>The man to whom that only is good which comes in due season, and to whom it is the same thing whether he has done more or fewer duties of any kind, nor careth to do even those that lie before him, but looketh to those that come after him as parts of the same series, and waiteth for them in patience and quietness — such a one is now become like unto the gods, as this other man is who is carried down by the stream.</p>
+      </blockquote>
+
+      <section class="interpretation" data-interpretation hidden>
+        <h2>Plain English</h2>
+        <p>Be content with what this moment actually asks of you. Stop treating the present as a chore to survive on the way to something more interesting, and stop deferring your real duties to a vague future. Do the work in front of you, in its own season, and you arrive at the same steadiness the Stoics called godlike.</p>
+      </section>
+
+      <div class="attribution">
+        <div>
+          <p class="author" data-author>Marcus Aurelius</p>
+          <p class="work" data-work>Meditations</p>
+        </div>
+        <p class="reference" data-reference>Book XII · 35</p>
+      </div>
+
+      <button class="copy-link" type="button" data-copy-link>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        <span data-copy-label>Copy link</span>
+      </button>
+    </article>
+
+    <div class="controls">
+      <a class="button" href="/?passage=12.36" data-another>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-3.2-6.9"/>
+          <path d="M21 3v5.5h-5.5"/>
+        </svg>
+        Another thought
+      </a>
+
+      <button class="button button--ghost" type="button" data-interpretation-toggle aria-expanded="false" aria-controls="interpretation">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M3 4.5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3z"/>
+          <path d="M21 4.5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/>
+        </svg>
+        <span data-interpretation-label>Modern interpretation</span>
+      </button>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  George Long translation · 1862 · public domain
+</footer>
+
+</body>
+</html>

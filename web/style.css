@@ -1,0 +1,470 @@
+/* Aurelius — design system.
+ *
+ * Every colour below was measured out of design/original-dark.png rather than
+ * guessed, and every text/background pair was checked against WCAG AA before
+ * being committed here (the numbers are quoted inline). The screenshots are
+ * dark-only -- design/original-light-interpretation.png is the same dark theme
+ * with the interpretation panel open, not a light theme -- so the light palette
+ * is derived from the dark one's *intent* (warm paper, ink, bronze where dark
+ * uses amber) and then verified to hit the same contrast floors.
+ *
+ * No webfonts, no CDN, no images: the whole visual identity is system serif,
+ * measured colour and one CSS-drawn watermark. That is what keeps first paint
+ * free of blocking third-party requests.
+ */
+
+:root {
+  /* --- dark (default; matches the screenshots) --- */
+  color-scheme: dark;
+
+  --bg: #171a1a;          /* page ground, sampled from the screenshot corners */
+  --card: #1c1f1f;        /* quote card, one step up from the ground */
+  --card-edge: #31322f;   /* hairline border on the card */
+  --text: #efe9df;        /* passage text: 13.75:1 on --card */
+  --text-soft: #c8c4bc;   /* secondary text */
+  --muted: #9f9d97;       /* attribution, footer: 6.12:1 on --card */
+  --faint: #5b5b58;       /* decorative rules only -- 2.44:1, never text */
+
+  /* amber: the accent from the screenshots (kicker, button, quote glyph) */
+  --accent: #b88650;      /* 5.19:1 on --card */
+  --accent-bright: #cb9d65;
+  --accent-deep: #5a4b37; /* watermark / tint, not text */
+  --on-accent: #241a0c;   /* 6.96:1 on --accent */
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 40px -24px rgb(0 0 0 / 0.7);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    Georgia, "Times New Roman", serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Light: a real palette, not an inversion. Warm paper ground, ink text, and
+ * bronze in place of amber -- #b88650 amber is only 2.4:1 on white paper, so
+ * the accent has to darken to stay legible rather than merely decorative. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f7f3ec;
+  --card: #fffdfa;
+  --card-edge: #e2d9c9;
+  --text: #22201c;        /* 14.70:1 on --bg */
+  --text-soft: #3d3931;
+  --muted: #5c574e;       /* 6.48:1 on --bg */
+  --faint: #c9c0b0;
+
+  --accent: #7a5320;      /* 6.15:1 on --paper */
+  --accent-bright: #6b4718;
+  --accent-deep: #e6d8c0;
+  --on-accent: #fdfbf7;   /* 6.58:1 on --accent */
+
+  --shadow: 0 1px 2px rgb(60 45 20 / 0.08), 0 12px 40px -28px rgb(60 45 20 / 0.35);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* The one thing that must never be janky: no layout shift while the
+   * interpretation panel opens. */
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--serif);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ------------------------------------------------------------------ *
+ * Header
+ * ------------------------------------------------------------------ */
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.15rem clamp(1rem, 4vw, 2.5rem);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Circular "M" monogram: a bordered circle, no image, no icon font. */
+.monogram {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.wordmark {
+  font-size: 1.02rem;
+  letter-spacing: 0.02em;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* "N public-domain passages" -- the count is real data, never a constant. */
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.counter svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 1px solid var(--card-edge);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.icon-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ *
+ * Main
+ * ------------------------------------------------------------------ */
+
+main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 3vw, 2rem) clamp(1rem, 4vw, 2.5rem) 2.5rem;
+}
+
+.thought {
+  position: relative;
+  width: min(46rem, 100%);
+}
+
+/* The ambient Roman-numeral mark from the screenshots: decorative, hidden
+ * from assistive tech, and behind the card rather than over it. */
+.watermark {
+  position: absolute;
+  inset: -18% 0 auto;
+  z-index: 0;
+  text-align: center;
+  font-size: clamp(9rem, 26vw, 20rem);
+  font-weight: 700;
+  line-height: 0.8;
+  color: var(--accent-deep);
+  opacity: 0.14;
+  pointer-events: none;
+  user-select: none;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  padding: clamp(1.75rem, 5vw, 3.25rem);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.kicker {
+  margin: 0 0 1.5rem;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* Oversized quotation glyph, drawn as text so it costs no request. */
+.quote-mark {
+  display: block;
+  height: 2.4rem;
+  color: var(--accent);
+  font-size: 4.5rem;
+  line-height: 1;
+  opacity: 0.55;
+}
+
+.passage {
+  margin: 0;
+  font-size: clamp(1.15rem, 1.05rem + 0.9vw, 1.6rem);
+  line-height: 1.62;
+  text-wrap: pretty;
+}
+
+.passage p {
+  margin: 0 0 1em;
+}
+
+.passage p:last-child {
+  margin-bottom: 0;
+}
+
+/* The invented appendix entry is clearly not Long: this line says so. */
+.notice {
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--card-edge);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.attribution {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.75rem;
+}
+
+.author {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.work {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.reference {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ *
+ * Interpretation panel
+ * ------------------------------------------------------------------ */
+
+.interpretation {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--card-edge);
+}
+
+.interpretation[hidden] {
+  display: none;
+}
+
+.interpretation h2 {
+  margin: 0 0 0.6rem;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.interpretation p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------------ *
+ * Controls
+ * ------------------------------------------------------------------ */
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 1.35rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.62rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.button:hover {
+  background: var(--accent-bright);
+}
+
+.button--ghost {
+  border-color: var(--card-edge);
+  background: transparent;
+  color: var(--text-soft);
+}
+
+.button--ghost:hover {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+
+.button svg {
+  flex: none;
+}
+
+/* Copy-link lives with the reference rather than among the main actions. */
+.copy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.1rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.copy-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Visible, high-contrast focus everywhere -- keyboard operability is a
+ * requirement, not a nicety. */
+:where(a, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Footer
+ * ------------------------------------------------------------------ */
+
+.site-footer {
+  padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 2rem;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* No audio anywhere in this app: no element, no attribute, no credit line. */
+
+/* ------------------------------------------------------------------ *
+ * Motion and small screens
+ * ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 34rem) {
+  .attribution {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .button {
+    justify-content: center;
+  }
+}
+
+@media print {
+  .site-header,
+  .controls,
+  .copy-link,
+  .watermark {
+    display: none;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .card {
+    border: 0;
+    box-shadow: none;
+  }
+}
