@@ -157,8 +157,14 @@ id manifest, and only when "Another thought" is used.
   <100 ms). Lighthouse's own server-response-time reads 10 ms, which is the
   server's share with the network excluded; the curl figure is what a reader
   waits.
-- **Lighthouse 13.9.1 mobile: performance 100, best-practices 100, SEO 100**;
-  First Contentful Paint 0.9 s, Total Blocking Time 0 ms, CLS 0.
+- **Lighthouse 13.9.1 mobile: best-practices 100, SEO 100**; First Contentful
+  Paint 0.9 s, CLS 0. Performance is 100 in most runs and not always: across the
+  runs recorded here it scored 100 six times and **92 once** (TBT 50 ms, FCP
+  unchanged), so the honest figure is "100, with an occasional 92" rather than a
+  flat 100. Total Blocking Time reads 40–60 ms in these runs, not 0 ms as an
+  earlier revision claimed from one run on an older build; the page has no
+  long tasks to speak of and the variance is this host's, not the page's, but a
+  single-run number should not be quoted as the score.
 - **Accessibility 94 on some passage pages, 100 on others** — the same stylesheet
   either way. The single deduction is `color-contrast` on `.watermark`, the
   `aria-hidden` ambient Roman numeral, which composites to `#f5efe6` on `#f7f3ec`
