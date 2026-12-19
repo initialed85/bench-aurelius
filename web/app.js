@@ -1,7 +1,13 @@
 /* Progressive enhancement only. Every passage, reference and interpretation is
    already in the prerendered HTML, so with JS off the page is fully readable --
    this file adds randomness, the toggles and the clipboard, and nothing else.
-   It is deliberately dependency-free and small enough to inline later. */
+
+   Every control is wired by delegation on `document`. That is not stylistic:
+   "Another thought" replaces the <main> node, so any listener attached to a
+   specific element dies with it. An earlier version cached its elements and
+   cloned replacements back in, and missed [data-another] -- whose href="/\"
+   then won the click and threw the reader back to the root passage. Delegation
+   makes that class of bug unrepresentable. */
 (function () {
   "use strict";
 
@@ -12,8 +18,7 @@
 
   function systemTheme() {
     try {
-      return window.matchMedia("(prefers-color-scheme: light)").matches
-        ? "light" : "dark";
+      return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     } catch (e) {
       return "dark";
     }
@@ -34,39 +39,29 @@
     if (btn) {
       var light = theme === "light";
       btn.setAttribute("aria-pressed", String(light));
-      btn.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+      btn.setAttribute(
+        "aria-label",
+        light ? "Switch to dark theme" : "Switch to light theme"
+      );
     }
   }
 
   applyTheme(savedTheme() || systemTheme());
 
-  var themeBtn = document.querySelector("[data-theme-toggle]");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-      applyTheme(next);
-      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-    });
-  }
-
   /* ---------- interpretation panel ---------- */
 
-  var panel = document.querySelector("[data-interpretation]");
-  var panelBtn = document.querySelector("[data-interpretation-toggle]");
-
-  function setPanel(open, push) {
-    if (!panel) return;
-    if (open) panel.removeAttribute("hidden");
-    else panel.setAttribute("hidden", "");
-    if (panelBtn) panelBtn.setAttribute("aria-expanded", String(open));
-    if (push) syncUrl();
+  function panel() {
+    return document.querySelector("[data-interpretation]");
   }
 
-  if (panelBtn) {
-    panelBtn.addEventListener("click", function () {
-      var open = panel && panel.hasAttribute("hidden");
-      setPanel(open, true);
-    });
+  function setPanel(open, push) {
+    var el = panel();
+    if (!el) return;
+    if (open) el.removeAttribute("hidden");
+    else el.setAttribute("hidden", "");
+    var btn = document.querySelector("[data-interpretation-toggle]");
+    if (btn) btn.setAttribute("aria-expanded", String(open));
+    if (push) syncUrl();
   }
 
   /* ---------- deep link: keep the address bar honest ---------- */
@@ -83,7 +78,8 @@
     if (!id) return;
     var params = new URLSearchParams();
     params.set("passage", id);
-    if (panel && !panel.hasAttribute("hidden")) params.set("modern", "1");
+    var p = panel();
+    if (p && !p.hasAttribute("hidden")) params.set("modern", "1");
     var url = window.location.pathname + "?" + params.toString();
     try {
       history.replaceState({ passage: id }, "", url);
@@ -94,115 +90,130 @@
 
   /* ---------- copy link ---------- */
 
-  var copyBtn = document.querySelector("[data-copy-link]");
-  if (copyBtn) {
-    var label = copyBtn.querySelector("[data-copy-label]");
-    var reset = null;
-    copyBtn.addEventListener("click", function () {
-      var url = window.location.href;
-      var done = function (ok) {
-        if (!label) return;
-        label.textContent = ok ? "Link copied" : "Copy failed";
-        clearTimeout(reset);
-        reset = setTimeout(function () { label.textContent = "Copy link"; }, 1600);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
-      } else {
-        /* file:// and older browsers have no async clipboard */
-        try {
-          var ta = document.createElement("textarea");
-          ta.value = url;
-          ta.setAttribute("readonly", "");
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          var ok = document.execCommand("copy");
-          document.body.removeChild(ta);
-          done(ok);
-        } catch (e) { done(false); }
+  function copyLink(label) {
+    var url = window.location.href;
+    var done = function (ok) {
+      if (label) label.textContent = ok ? "Link copied" : "Copy failed";
+      if (label) {
+        setTimeout(function () {
+          if (label.textContent !== "Copy link") label.textContent = "Copy link";
+        }, 1600);
       }
-    });
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(
+        function () { done(true); },
+        function () { done(false); }
+      );
+      return;
+    }
+    /* file:// and older browsers have no async clipboard */
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = url;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      done(ok);
+    } catch (e) {
+      done(false);
+    }
   }
 
   /* ---------- another thought: random, never the one you are reading ---------- */
 
-  var another = document.querySelector("[data-another]");
-  var current = currentId();
+  var ids = null;
 
-  if (another) {
-    var ids = null;
-    var load = function () {
-      if (ids) return Promise.resolve(ids);
-      return fetch("/passage-ids.json")
-        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("no ids")); })
-        .then(function (list) { ids = list; return list; })
-        /* if the manifest cannot be read, fall back to a plain navigation and
-           let the server choose; reading the current passage must still work */
-        .catch(function () { return null; });
-    };
-
-    another.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      load().then(function (list) {
-        if (!list || !list.length) { window.location.href = "/"; return; }
-        var pool = list.filter(function (id) { return id !== current; });
-        if (!pool.length) pool = list;
-        var next = pool[Math.floor(Math.random() * pool.length)];
-        /* pushState + swap: no round trip to fetch a passage we can already
-           reach, and the back button still returns to what was read */
-        fetch("/p/" + encodeURIComponent(next) + ".html")
-          .then(function (r) { return r.ok ? r.text() : Promise.reject(new Error("bad")); })
-          .then(function (html) {
-            var doc = new DOMParser().parseFromString(html, "text/html");
-            var fresh = doc.querySelector("main");
-            if (!fresh) throw new Error("no main");
-            document.title = doc.title;
-            document.querySelector("main").replaceWith(fresh);
-            try { history.pushState({ passage: next }, "", "/?passage=" + encodeURIComponent(next)); } catch (e) {}
-            /* rebind the swapped-in controls, which are new nodes now */
-            rebind();
-          })
-          .catch(function () { window.location.href = "/?passage=" + encodeURIComponent(next); });
+  function loadIds() {
+    if (ids) return Promise.resolve(ids);
+    return fetch("/passage-ids.json")
+      .then(function (r) {
+        return r.ok ? r.json() : Promise.reject(new Error("no ids"));
+      })
+      .then(function (list) {
+        ids = list;
+        return list;
+      })
+      .catch(function () {
+        return null; /* caller falls back to a plain navigation */
       });
+  }
+
+  function pickNext() {
+    return loadIds().then(function (list) {
+      if (!list || !list.length) return null;
+      var current = currentId();
+      var pool = list.filter(function (id) { return id !== current; });
+      if (!pool.length) pool = list;
+      return pool[Math.floor(Math.random() * pool.length)];
     });
   }
 
-  /* ---------- wire the controls that exist right now ---------- */
-
-  function rebind() {
-    /* the panel handler is bound once above; after a swap the button is a new
-       node, so re-attach by replacing it with an equivalent listener */
-    var btn = document.querySelector("[data-interpretation-toggle]");
-    if (btn) {
-      var fresh = btn.cloneNode(true);
-      btn.parentNode.replaceChild(fresh, btn);
-      fresh.addEventListener("click", function () {
-        var p = document.querySelector("[data-interpretation]");
-        if (!p) return;
-        var open = p.hasAttribute("hidden");
-        if (open) p.removeAttribute("hidden"); else p.setAttribute("hidden", "");
-        fresh.setAttribute("aria-expanded", String(open));
-        syncUrl();
-      });
-    }
-    var c = document.querySelector("[data-copy-link]");
-    if (c) {
-      var cc = c.cloneNode(true);
-      c.parentNode.replaceChild(cc, c);
-      cc.addEventListener("click", function () {
-        var url = window.location.href;
-        var lab = cc.querySelector("[data-copy-label]");
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(
-            function () { if (lab) lab.textContent = "Link copied"; },
-            function () { if (lab) lab.textContent = "Copy failed"; }
-          );
-        }
-      });
-    }
+  function anotherThought() {
+    pickNext().then(function (next) {
+      if (!next) {
+        window.location.href = "/";
+        return;
+      }
+      fetch("/p/" + encodeURIComponent(next) + ".html")
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(new Error("bad")); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, "text/html");
+          var fresh = doc.querySelector("main");
+          if (!fresh) throw new Error("no main");
+          document.title = doc.title;
+          document.querySelector("main").replaceWith(fresh);
+          try {
+            history.pushState({ passage: next }, "", "/?passage=" + encodeURIComponent(next));
+          } catch (e) {}
+        })
+        /* if the swap cannot happen, navigate -- the passage still loads, the
+           reader just loses the in-place transition */
+        .catch(function () {
+          window.location.href = "/?passage=" + encodeURIComponent(next);
+        });
+    });
   }
+
+  /* ---------- one listener for every control, present or future ---------- */
+
+  document.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (!t || typeof t.closest !== "function") return;
+
+    var theme = t.closest("[data-theme-toggle]");
+    if (theme) {
+      var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      return;
+    }
+
+    var interp = t.closest("[data-interpretation-toggle]");
+    if (interp) {
+      ev.preventDefault();
+      var p = panel();
+      setPanel(!!p && p.hasAttribute("hidden"), true);
+      return;
+    }
+
+    var copy = t.closest("[data-copy-link]");
+    if (copy) {
+      ev.preventDefault();
+      copyLink(copy.querySelector("[data-copy-label]"));
+      return;
+    }
+
+    var another = t.closest("[data-another]");
+    if (another) {
+      ev.preventDefault();
+      anotherThought();
+    }
+  });
 
   /* ---------- open the panel when the URL says so, even on a closed variant ---------- */
 
