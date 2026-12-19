@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Generate the modern-English interpretation for every passage.
+
+The literal text in data/passages.json comes from George Long's translation
+(see docs/PROVENANCE.md). This script asks an OpenAI-compatible chat model to
+restate each passage in plain contemporary English, with no commentary, and
+writes the result back into the `modern` field.
+
+Design notes:
+  * Resumable - results are appended to a JSONL checkpoint as they arrive, so
+    an interrupted run picks up where it stopped (`--fresh` to start over).
+  * Bounded concurrency (`--workers`); failures are retried with backoff and
+    reported at the end rather than silently dropped.
+  * The API key is never stored in the repo. It is read from
+    $AURELIUS_LLM_KEY, else $ROOTER_API_KEY, else the `rooter` entry of
+    ~/.pi/agent/auth.json (local convenience).
+
+Usage:
+    python3 scripts/generate_modern.py --workers 6
+    python3 scripts/generate_modern.py --limit 5 --fresh     # smoke test
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+DEFAULT_BASE_URL = "https://rooter.dev.initialed85.cc/v1"
+DEFAULT_MODEL = "auto"
+
+SYSTEM_PROMPT = (
+    "You restate passages from Marcus Aurelius' Meditations (George Long "
+    "translation) in plain, natural contemporary English. Keep every idea, in "
+    "the same order, with the same meaning and register. Do not add "
+    "commentary, explanation, examples, headings or moralising; do not answer "
+    "the passage. Square brackets in the source mark editorial supplements: "
+    "carry their sense into the restatement without brackets. Output only the "
+    "restated passage."
+)
+
+
+def load_api_key(explicit: str | None) -> str:
+    if explicit:
+        return explicit
+    for env in ("AURELIUS_LLM_KEY", "ROOTER_API_KEY"):
+        if os.environ.get(env):
+            return os.environ[env]
+    auth = Path.home() / ".pi" / "agent" / "auth.json"
+    if auth.exists():
+        try:
+            entry = json.loads(auth.read_text()).get("rooter", {})
+            if entry.get("key"):
+                return entry["key"]
+        except (json.JSONDecodeError, AttributeError):
+            pass
+    raise SystemExit("no API key: set AURELIUS_LLM_KEY or ROOTER_API_KEY")
+
+
+def clean_output(text: str) -> str:
+    """Strip fences, quotes and reasoning left-overs; collapse whitespace."""
+    text = text.strip()
+    text = re.sub(r"^(?:```[a-zA-Z]*\s*|\s*```)$", "", text, flags=re.M).strip()
+    text = re.sub(r"^(?:restated passage|modern english|output)\s*:\s*", "", text, flags=re.I)
+    if len(text) > 2 and text[0] in "\"“'" and text[-1] in "\"”'":
+        text = text[1:-1].strip()
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def complete(base_url: str, key: str, model: str, temperature: float,
+             max_tokens: int, literal: str, timeout: int) -> str:
+    body = {
+        "model": model,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": literal},
+        ],
+    }
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "x-api-key": key},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read())
+    choice = data["choices"][0]["message"]
+    return clean_output(choice.get("content") or "")
+
+
+def load_checkpoint(path: Path) -> dict[str, str]:
+    done: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if rec.get("modern"):
+                done[rec["id"]] = rec["modern"]
+    return done
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--passages", default="data/passages.json")
+    ap.add_argument("--cache", default=".cache/modern.jsonl")
+    ap.add_argument("--base-url", default=os.environ.get("AURELIUS_LLM_BASE_URL", DEFAULT_BASE_URL))
+    ap.add_argument("--model", default=os.environ.get("AURELIUS_LLM_MODEL", DEFAULT_MODEL))
+    ap.add_argument("--temperature", type=float, default=0.2)
+    ap.add_argument("--max-tokens", type=int, default=3000)
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--retries", type=int, default=3)
+    ap.add_argument("--limit", type=int, default=0, help="process only the first N pending passages")
+    ap.add_argument("--book", type=int, default=0, help="only this book (1-12)")
+    ap.add_argument("--fresh", action="store_true", help="ignore the checkpoint")
+    ap.add_argument("--api-key", default=None)
+    args = ap.parse_args()
+
+    passages = json.loads(Path(args.passages).read_text(encoding="utf-8"))
+    if args.book:
+        passages = [p for p in passages if p["book"] == args.book]
+
+    cache = Path(args.cache)
+    if args.fresh and cache.exists():
+        cache.unlink()
+    done = {} if args.fresh else load_checkpoint(cache)
+
+    todo = [p for p in passages if not done.get(p["id"])]
+    if args.limit:
+        todo = todo[:args.limit]
+    print(f"{len(passages)} passages, {len(todo)} pending ({len(done)} cached), "
+          f"model={args.model} workers={args.workers}", flush=True)
+    if not todo:
+        write_passages(Path(args.passages), passages, done)
+        print("nothing to do")
+        return 0
+
+    key = load_api_key(args.api_key)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    failures: list[tuple[str, str]] = []
+    started = time.time()
+
+    def work(passage: dict) -> tuple[str, str]:
+        last = ""
+        for attempt in range(1, args.retries + 1):
+            try:
+                text = complete(args.base_url, key, args.model, args.temperature,
+                                args.max_tokens, passage["literal"], args.timeout)
+                if not text:
+                    raise RuntimeError("empty completion")
+                return passage["id"], text
+            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
+                    RuntimeError, OSError, json.JSONDecodeError) as exc:
+                last = f"{type(exc).__name__}: {exc}"[:200]
+                if attempt < args.retries:
+                    time.sleep(2.0 * attempt)
+        return passage["id"], f"\x00{last}"
+
+    with cache.open("a", encoding="utf-8") as log, ThreadPoolExecutor(args.workers) as pool:
+        futures = {pool.submit(work, p): p for p in todo}
+        for n, fut in enumerate(as_completed(futures), start=1):
+            pid, text = fut.result()
+            if text.startswith("\x00"):
+                failures.append((pid, text[1:]))
+                print(f"  [{n}/{len(todo)}] {pid} FAILED {text[1:]}", flush=True)
+                continue
+            done[pid] = text
+            log.write(json.dumps({"id": pid, "modern": text}, ensure_ascii=False) + "\n")
+            log.flush()
+            if n % 10 == 0 or n == len(todo):
+                rate = n / max(time.time() - started, 1e-6)
+                print(f"  [{n}/{len(todo)}] {rate:.1f}/s elapsed={time.time()-started:.0f}s", flush=True)
+
+    written = write_passages(Path(args.passages), passages, done)
+    print(f"wrote {args.passages}: {written}/{len(passages)} passages have a modern text; "
+          f"{len(failures)} failures")
+    for pid, err in failures[:10]:
+        print(f"  failed {pid}: {err}")
+    return 1 if failures else 0
+
+
+def write_passages(path: Path, passages: list[dict], done: dict[str, str]) -> None:
+    """Rewrite the dataset with `modern` filled, preserving field order."""
+    out = []
+    for p in passages:
+        out.append({
+            "id": p["id"],
+            "book": p["book"],
+            "section": p["section"],
+            "literal": p["literal"],
+            "modern": done.get(p["id"], p.get("modern", "")),
+        })
+    path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return sum(1 for p in out if p["modern"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

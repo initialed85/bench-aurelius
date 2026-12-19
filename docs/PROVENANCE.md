@@ -1,0 +1,129 @@
+# Provenance
+
+`data/passages.json` holds every passage of Marcus Aurelius' *Meditations* in
+George Long's translation, with a modern-English restatement of each.
+
+```json
+{ "id": "7-40", "book": 7, "section": 40,
+  "literal": "Life must be reaped like the ripe ears of corn. One man is born; another dies.",
+  "modern": "Life has to be gathered in the way ripe grain is cut down. ..." }
+```
+
+* **487 passages** - 12 books, sections numbered from 1 inside each book.
+* `id` is `"<book>-<section>"`, URL-safe, unique.
+* `literal` is Long's printed text; `modern` is a machine restatement of it.
+* Public domain (Long died in 1897).
+
+Regenerate everything:
+
+```sh
+python3 scripts/extract_wikisource.py --out data/passages.json   # literal text
+python3 scripts/generate_modern.py                               # modern text
+python3 scripts/validate_passages.py                             # contract check
+python3 -m pytest tests/ -q                                      # same, as tests
+```
+
+## Source of truth
+
+The text and the section division both come from
+[en.wikisource.org, "The Thoughts of the Emperor Marcus Aurelius
+Antoninus"](https://en.wikisource.org/wiki/The_Thoughts_of_the_Emperor_Marcus_Aurelius_Antoninus),
+one subpage per book, fetched as wikitext
+(`?action=raw`) by `scripts/extract_wikisource.py`.
+
+That edition is Long's own translation - its preface is signed "George Long" -
+and it is the only clean transcription found that carries the section numbering
+the translation is conventionally cited by. Wikisource numbers each book's
+sections contiguously, so the division is read off the source rather than
+inferred:
+
+| book | sections | words | | book | sections | words |
+|------|---------:|------:|-|------|---------:|------:|
+| I    | 17 | 2 816 | | VII  | 75 | 4 282 |
+| II   | 17 | 2 335 | | VIII | 61 | 4 480 |
+| III  | 16 | 2 805 | | IX   | 42 | 4 211 |
+| IV   | 51 | 4 257 | | X    | 38 | 4 499 |
+| V    | 36 | 4 425 | | XI   | 39 | 3 855 |
+| VI   | 59 | 4 501 | | XII  | 36 | 3 097 |
+|      |    |      | |      |    |      |
+| **total** | **487** | **45 563** | | | | |
+
+The extractor fails loudly if any book's numbering has a gap, so a silent
+re-division is not possible.
+
+### What is kept and what is dropped from `literal`
+
+Kept: the section's prose exactly as printed, including Long's editorial
+supplements in square brackets (`[I learned]`, `[the world]`), Greek words and
+phrases where the edition prints them, and quoted lines of verse.
+
+Dropped, because it is apparatus rather than the passage:
+
+* reference notes and their markers (`<ref>`, daggers, `[1]`-style links);
+* figure captions and page artefacts (`2em`, stray numbers);
+* the book-end location notes the edition sets after the last section of a
+  book ("Among the Quadi at the Granua.", "This in Carnuntum.") - these say
+  where a group of passages was composed, not what Marcus wrote;
+* source citations set beside a quotation (Book XI §§31-32 end with
+  "Odyssey, ix. 413." and "Hesiod, Works and Days, 184.");
+* the small-caps setting of each book's opening word, which the source stores
+  as a drop-cap plus an upper-case remainder (`{{dropinitial|T}}HE substance`
+  -> "The substance", not "THE substance").
+
+Continuation paragraphs - where the edition runs a passage on without a new
+number (for example Book IV §49, or the leaf simile running across Book X
+§§37-38) - are joined to the section they belong to, matching how the passage
+reads in the book.
+
+## Verification
+
+1. **Numbering is contiguous.** Every book runs 1..N with no gaps or repeats
+   (checked by the extractor and by `tests/test_passages.py`).
+2. **Same text as an independent edition.** Per-book word counts agree with
+   the Standard Ebooks edition of Long's translation to within -0.74% ..
+   +0.31% for eleven books and +1.45% for Book XI (45 563 vs 45 487 words
+   overall, +0.17%). The Book XI difference is the quoted-source lines noted
+   above.
+3. **Not the truncated sources.** The Internet Classics Archive copy has no
+   section numbering and its Book XII stops early - 2 416 words against 3 097
+   in the complete text - so it cannot be the source. Project Gutenberg
+   ebook 2680 is the **Casaubon** translation, not Long, and was discarded.
+4. **Cross-checked against the reference app.** 336 passages were sampled from
+   `https://aurelius-random.israel-seymour.chatgpt.site/api/quote` and compared
+   word for word: 327 match this dataset exactly. The remaining 9 differ only
+   where the app's data is wrong - typos its source does not have ("who snowed"
+   for "who showed", 5.15; "when them art gone out" for "when thou art gone
+   out", 5.29) or leaked figure captions ("Interior of the Parthenon", 4.20;
+   "The Forum", 9.20). Those defects were not copied.
+5. **The reference app's own count is stale.** Its ids are dense 1-based
+   indices into the canonical order: for every sampled passage
+   `id == canonical_index + 1`, with zero violations across 363 distinct
+   passages spanning all 12 books, and the highest id observed is 487. The
+   dataset behind that app is therefore 487 passages, matching this one; the
+   "427" it displays is a wrong count (see the ticket-2 comment for the full
+   evidence). Deep links `?passage=<book>.<section>` return Long's text for
+   every book's last section and fall back to a random quote out of range.
+
+## Sources considered and rejected
+
+| source | verdict |
+|--------|---------|
+| Wikisource, Long's *Thoughts of the Emperor Marcus Aurelius Antoninus* | **used** - clean text, printed numbering |
+| Standard Ebooks (Long) | cross-check only - no section numbers in the text |
+| Internet Classics Archive (Long) | rejected - no numbering, Book XII truncated |
+| Project Gutenberg ebook 2680 | rejected - Casaubon translation |
+| Long 1898 scan, archive.org OCR | rejected - numbering too noisy to parse (35 resets) |
+| archive.org 1910 Long djvu text | rejected - OCR too garbled to read |
+| Wikisource, Farquharson edition | rejected - different translation (471 sections) |
+| mlschmitt/classic-books-markdown (Long) | rejected - no section numbering |
+
+## Modern restatements
+
+`scripts/generate_modern.py` asks an OpenAI-compatible chat model to restate
+each passage; the prompt, model and parameters are in that file, and results
+are cached in `.cache/modern.jsonl` so a rerun only fills what is missing.
+
+These are restatements, not interpretations: no commentary, no examples, no
+added meaning. They are generated text and should be treated as such -
+`docs/interpretation-sample.md` exists so a human can spot-check them, and the
+sample is regenerated deterministically with `scripts/make_sample_doc.py`.

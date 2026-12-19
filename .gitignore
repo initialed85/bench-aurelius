@@ -1,4 +1,4 @@
-dist/
-node_modules/
-*.log
-.DS_Store
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
