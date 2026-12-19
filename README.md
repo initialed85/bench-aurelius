@@ -153,9 +153,10 @@ id manifest, and only when "Another thought" is used.
 
 `https://aurelius-random.dev.initialed85.cc/`, measured 2026-12-19:
 
-- **TTFB 23–30 ms** over five cold requests (target: <100 ms). Lighthouse's own
-  server-response-time reads 10 ms, which is the server's share with the network
-  excluded; the curl figure is what a reader waits.
+- **TTFB 23–38 ms** over ten cold requests across two sampling runs (target:
+  <100 ms). Lighthouse's own server-response-time reads 10 ms, which is the
+  server's share with the network excluded; the curl figure is what a reader
+  waits.
 - **Lighthouse 13.9.1 mobile: performance 100, best-practices 100, SEO 100**;
   First Contentful Paint 0.9 s, Total Blocking Time 0 ms, CLS 0.
 - **Accessibility 94 on some passage pages, 100 on others** — the same stylesheet
