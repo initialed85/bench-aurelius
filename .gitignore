@@ -9,3 +9,6 @@ node_modules/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# local dev venv (pytest for the render contract)
+.venv/
