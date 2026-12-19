@@ -182,7 +182,7 @@ def extract(cache: Path, refresh: bool = False) -> list[dict]:
     for idx, roman in enumerate(BOOKS, start=1):
         for s in parse_book(fetch_book(roman, cache, refresh)):
             passages.append({
-                "id": f"{idx}-{s['section']}",
+                "id": f"{idx}.{s['section']}",
                 "book": idx,
                 "section": s["section"],
                 "literal": s["text"],

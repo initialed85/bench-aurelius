@@ -14,10 +14,15 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import appendix as appendix_mod  # noqa: E402
+
 # Passages that exercise something unusual in the source text.
-STRESS_PASSAGES = ["1-1", "8-57", "11-31", "12-36"]
+STRESS_PASSAGES = ["1.1", "8.57", "11.31", "12.36"]
 
 
 def main() -> int:
@@ -27,8 +32,10 @@ def main() -> int:
     args = ap.parse_args()
 
     passages = json.loads(Path(args.passages).read_text(encoding="utf-8"))
+    # The appendix entry is not a restatement of Long, so it is not sampled.
+    canonical = [p for p in passages if p.get("invented") is not True]
     by_book: dict[int, list[dict]] = {}
-    for p in passages:
+    for p in canonical:
         by_book.setdefault(p["book"], []).append(p)
 
     selected: list[dict] = []
@@ -38,7 +45,7 @@ def main() -> int:
     picked = {p["id"] for p in selected}
     for pid in STRESS_PASSAGES:
         if pid not in picked:
-            match = next((p for p in passages if p["id"] == pid), None)
+            match = next((p for p in canonical if p["id"] == pid), None)
             if match:
                 selected.append(match)
     selected.sort(key=lambda p: (p["book"], p["section"]))
@@ -52,6 +59,10 @@ def main() -> int:
         "",
         "The literal column is George Long's translation exactly as published; anything",
         "in square brackets is an editorial supplement in the source, not the model's.",
+        "",
+        f"The dataset also carries one non-canonical entry ({appendix_mod.APPENDIX_ID},",
+        "`invented: true`) which is deliberately not sampled here: it is an invented",
+        "pastiche, not a restatement of Long. See docs/PROVENANCE.md.",
         "",
     ]
     for p in selected:

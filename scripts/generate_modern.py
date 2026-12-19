@@ -132,13 +132,16 @@ def main() -> int:
     passages = json.loads(Path(args.passages).read_text(encoding="utf-8"))
     if args.book:
         passages = [p for p in passages if p["book"] == args.book]
+    # The appendix entry is Ed's approved wording, not a restatement of Long:
+    # never send it to the model, keep the text as it stands.
+    todo_source = [p for p in passages if p.get("invented") is not True]
 
     cache = Path(args.cache)
     if args.fresh and cache.exists():
         cache.unlink()
     done = {} if args.fresh else load_checkpoint(cache)
 
-    todo = [p for p in passages if not done.get(p["id"])]
+    todo = [p for p in todo_source if not done.get(p["id"])]
     if args.limit:
         todo = todo[:args.limit]
     print(f"{len(passages)} passages, {len(todo)} pending ({len(done)} cached), "
@@ -196,13 +199,18 @@ def write_passages(path: Path, passages: list[dict], done: dict[str, str]) -> No
     """Rewrite the dataset with `modern` filled, preserving field order."""
     out = []
     for p in passages:
-        out.append({
+        record = {
             "id": p["id"],
             "book": p["book"],
             "section": p["section"],
             "literal": p["literal"],
             "modern": done.get(p["id"], p.get("modern", "")),
-        })
+        }
+        # Carry the appendix markers through untouched.
+        for field in ("invented", "attribution"):
+            if field in p:
+                record[field] = p[field]
+        out.append(record)
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return sum(1 for p in out if p["modern"])
 

@@ -2,13 +2,21 @@
 """Validate data/passages.json against the dataset contract.
 
 Checks, in order:
-  1. shape        - JSON array of objects with exactly the four contract fields
-  2. types        - id/literal/modern are non-empty strings, book/section ints
-  3. ids          - "<book>-<section>", URL-safe, unique
+  1. shape        - JSON array of objects carrying the contract fields
+  2. types        - id/literal/modern are non-empty strings; book/section ints
+                    for canonical entries, null for the appendix entry
+  3. ids          - "<book>.<section>" (or "app.428"), URL-safe, unique
   4. division     - books 1..12 present; sections contiguous from 1 per book;
                     per-book counts equal the canonical Long division
-  5. text hygiene - no wiki/HTML/footnote apparatus left in the text, no
+  5. appendix     - at most one entry may be flagged `invented`, it must be the
+                    approved pastiche verbatim, and no canonical entry may carry
+                    `invented` or `attribution`
+  6. text hygiene - no wiki/HTML/footnote apparatus left in the text, no
                     obvious commentary in the modern restatement
+
+The canonical count is derived from EXPECTED_SECTION_COUNTS below - that is the
+single place to change if the shipped division ever changes. The appendix entry
+is counted separately and never towards the canonical total.
 
 Usage:
     python3 scripts/validate_passages.py [data/passages.json]
@@ -20,6 +28,10 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import appendix  # noqa: E402  (the approved non-canonical entry)
 
 # The canonical section division of George Long's translation, as numbered by
 # the edition itself (see docs/PROVENANCE.md). 487 passages in total.
@@ -61,26 +73,41 @@ def validate(passages: object) -> list[str]:
 
     seen_ids: dict[str, int] = {}
     per_book: dict[int, list[int]] = {}
+    appendix_entries: list[tuple[int, dict]] = []
 
     for n, p in enumerate(passages):
         where = f"passage[{n}]"
         if not isinstance(p, dict):
             errors.append(f"{where}: expected an object, got {type(p).__name__}")
             continue
-        extra = set(p) - FIELDS
+        invented = p.get("invented") is True
+        allowed = FIELDS | ({"invented", "attribution"} if invented else {"invented"})
+        extra = set(p) - allowed
         missing = FIELDS - set(p)
         if missing:
             errors.append(f"{where}: missing fields {sorted(missing)}")
         if extra:
             errors.append(f"{where}: unexpected fields {sorted(extra)}")
+        if not invented:
+            if "invented" in p and p["invented"] is not False:
+                errors.append(f"{where}: invented must be true only on the appendix entry")
+            if "attribution" in p:
+                errors.append(f"{where}: invented/attribution are appendix-only; "
+                              f"a canonical entry must not carry them")
         if missing or extra:
             continue
+        if invented:
+            appendix_entries.append((n, p))
 
         book, section = p["book"], p["section"]
-        if not isinstance(book, int) or isinstance(book, bool):
-            errors.append(f"{where}: book must be an int, got {book!r}")
-        if not isinstance(section, int) or isinstance(section, bool):
-            errors.append(f"{where}: section must be an int, got {section!r}")
+        if not invented:
+            if not isinstance(book, int) or isinstance(book, bool):
+                errors.append(f"{where}: book must be an int, got {book!r}")
+            if not isinstance(section, int) or isinstance(section, bool):
+                errors.append(f"{where}: section must be an int, got {section!r}")
+        elif book is not None or section is not None:
+            errors.append(f"{where}: the appendix entry must not claim a book/section "
+                          f"(got {book!r}/{section!r})")
         for field in ("id", "literal", "modern"):
             value = p[field]
             if not isinstance(value, str):
@@ -91,14 +118,14 @@ def validate(passages: object) -> list[str]:
             continue
 
         pid = p["id"]
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", pid):
-            errors.append(f"{where}: id {pid!r} is not URL-safe")
+        if not isinstance(pid, str) or not re.fullmatch(r"[a-z0-9]+(?:\.[a-z0-9]+)*", pid):
+            errors.append(f"{where}: id {pid!r} is not URL-safe (<book>.<section>)")
         if pid in seen_ids:
             errors.append(f"{where}: duplicate id {pid!r} (first at index {seen_ids[pid]})")
         else:
             seen_ids[pid] = n
-        if isinstance(book, int) and isinstance(section, int):
-            if pid != f"{book}-{section}":
+        if not invented and isinstance(book, int) and isinstance(section, int):
+            if pid != f"{book}.{section}":
                 errors.append(f"{where}: id {pid!r} does not match book/section {book}.{section}")
             per_book.setdefault(book, []).append(section)
 
@@ -140,8 +167,20 @@ def validate(passages: object) -> list[str]:
     unexpected = sorted(set(per_book) - set(EXPECTED_SECTION_COUNTS))
     if unexpected:
         errors.append(f"unexpected books present: {unexpected}")
-    if len(passages) != EXPECTED_TOTAL:
-        errors.append(f"{len(passages)} passages, canonical division has {EXPECTED_TOTAL}")
+    canonical = len(passages) - len(appendix_entries)
+    if canonical != EXPECTED_TOTAL:
+        errors.append(f"{canonical} canonical passages, canonical division has {EXPECTED_TOTAL}")
+
+    # The appendix entry: exactly the approved pastiche, flagged, and the only
+    # entry allowed to be flagged. Text is compared verbatim so neither the
+    # joke nor its attribution can drift silently.
+    if len(appendix_entries) > 1:
+        errors.append(f"{len(appendix_entries)} invented entries, expected at most 1 "
+                      f"(id {appendix.APPENDIX_ID})")
+    for n, entry in appendix_entries:
+        where = f"passage[{n}]"
+        for err in appendix.check([entry]):
+            errors.append(f"{where}: {err}")
     return errors
 
 
@@ -168,10 +207,14 @@ def main() -> int:
         return 1
 
     if not args.quiet:
-        filled = sum(1 for p in passages if (p.get("modern") or "").strip())
-        words = sum(len(p["literal"].split()) for p in passages)
-        print(f"OK {path}: {len(passages)} passages across 12 books, "
-              f"{words} literal words, {filled} with modern text")
+        canonical = [p for p in passages if p.get("invented") is not True]
+        invented = [p for p in passages if p.get("invented") is True]
+        filled = sum(1 for p in canonical if (p.get("modern") or "").strip())
+        words = sum(len(p["literal"].split()) for p in canonical)
+        extra = f", plus {len(invented)} invented appendix entr{'y' if len(invented) == 1 else 'ies'}" \
+            if invented else ""
+        print(f"OK {path}: {len(canonical)} canonical passages across 12 books, "
+              f"{words} literal words, {filled} with modern text{extra}")
     return 0
 
 

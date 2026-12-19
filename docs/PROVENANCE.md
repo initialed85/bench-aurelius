@@ -4,21 +4,27 @@
 George Long's translation, with a modern-English restatement of each.
 
 ```json
-{ "id": "7-40", "book": 7, "section": 40,
+{ "id": "7.40", "book": 7, "section": 40,
   "literal": "Life must be reaped like the ripe ears of corn. One man is born; another dies.",
   "modern": "Life has to be gathered in the way ripe grain is cut down. ..." }
 ```
 
-* **487 passages** - 12 books, sections numbered from 1 inside each book.
-* `id` is `"<book>-<section>"`, URL-safe, unique.
+* **487 canonical passages** - 12 books, sections numbered from 1 inside each book.
+* `id` is `"<book>.<section>"` (for example `7.40`), URL-safe, unique, and the
+  same string the reference app uses in its `?passage=` deep links.
 * `literal` is Long's printed text; `modern` is a machine restatement of it.
 * Public domain (Long died in 1897).
+
+Plus **one non-canonical entry** (see "The appendix entry" below): `app.428`,
+flagged `invented: true`, carrying an attribution. It is not Long, not Marcus
+Aurelius, and is never counted among the 487.
 
 Regenerate everything:
 
 ```sh
 python3 scripts/extract_wikisource.py --out data/passages.json   # literal text
 python3 scripts/generate_modern.py                               # modern text
+python3 scripts/appendix.py                                      # the one invented entry
 python3 scripts/validate_passages.py                             # contract check
 python3 -m pytest tests/ -q                                      # same, as tests
 ```
@@ -74,6 +80,24 @@ Continuation paragraphs - where the edition runs a passage on without a new
 number (for example Book IV §49, or the leaf simile running across Book X
 §§37-38) - are joined to the section they belong to, matching how the passage
 reads in the book.
+
+## The appendix entry
+
+`app.428` - "On calling a man by his name" - is **not** part of George Long's
+translation and **not** public domain in the same sense as the rest of the
+dataset. It is an invented pastiche, approved word for word by Ed on
+2026-12-19 (via slack #dog-shit), and lives in `scripts/appendix.py` so its
+text cannot drift: `scripts/validate_passages.py` compares it against that
+module and fails on any change, and `tests/test_passages.py` checks that it is
+the only entry flagged `invented`.
+
+It carries `"invented": true`, the attribution "Marcus Aurelius Minor, an
+invented later hand", and `book`/`section` are `null` because it belongs to no
+book. The ticket asked for it as entry #428 on the assumption that the canonical
+division had 427 sections; the division actually has 487 (evidence below), so
+the id `app.428` is kept verbatim as approved rather than renumbered, and the
+canonical count stays 487. The line "The oil returns on Thursday" is deliberate
+- "that's where the marble cracks".
 
 ## Verification
 

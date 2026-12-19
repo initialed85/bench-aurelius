@@ -13,7 +13,13 @@ Stack, build and deploy details will land with the implementation tickets
 
 ## Data
 
-`data/passages.json` is the dataset: 487 passages of the *Meditations* in
-George Long's translation (1862), each with a modern-English restatement.
+`data/passages.json` is the dataset: the 487 passages of the *Meditations* in
+George Long's translation (1862), each with a modern-English restatement, plus
+one clearly-flagged invented appendix entry (`app.428`, `invented: true`).
+Passage ids are `<book>.<section>` (for example `7.40`), the same form the
+reference app uses in its `?passage=` deep links.
+
 See [docs/PROVENANCE.md](docs/PROVENANCE.md) for the source, the section
-division and how it was verified; `scripts/` regenerates and validates it.
+division, how it was verified and the origin of the appendix entry;
+`scripts/` regenerates and validates it (`scripts/validate_passages.py`,
+`tests/test_passages.py`).

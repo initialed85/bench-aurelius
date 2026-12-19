@@ -7,7 +7,11 @@ Greek, quoted sources). Regenerate with `python3 scripts/make_sample_doc.py`.
 The literal column is George Long's translation exactly as published; anything
 in square brackets is an editorial supplement in the source, not the model's.
 
-## 1-1 - Book 1, section 1
+The dataset also carries one non-canonical entry (app.428,
+`invented: true`) which is deliberately not sampled here: it is an invented
+pastiche, not a restatement of Long. See docs/PROVENANCE.md.
+
+## 1.1 - Book 1, section 1
 
 **Literal (George Long, 1862)**
 
@@ -17,7 +21,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > From my grandfather Verus I picked up decent behaviour and self-control.
 
-## 1-9 - Book 1, section 9
+## 1.9 - Book 1, section 9
 
 **Literal (George Long, 1862)**
 
@@ -27,7 +31,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > From Sextus I took a kindly frame of mind, and the model of a household run with paternal care, and the notion of living in step with nature; also seriousness that never seemed forced, and genuine attention to a friend's concerns, and patience with people who were ignorant, and with those who adopted opinions without ever thinking them through. He could adapt himself easily to anyone, so that simply being with him was more pleasant than any flattery, and yet he was held in the deepest respect by those who knew him. He had the ability to find out, and then arrange in an orderly and reasoned way, the principles a person needs for living. He never gave way to anger or to any other emotion; he was completely free of passion, and at the same time deeply affectionate. He could express approval quietly, without fuss, and he had a great deal of knowledge without ever parading it.
 
-## 2-9 - Book 2, section 9
+## 2.9 - Book 2, section 9
 
 **Literal (George Long, 1862)**
 
@@ -37,7 +41,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Hold this in mind at all times: what the nature of the whole is, and what my own nature is, how one stands to the other, and what sort of part I am of a whole of what sort — and that no one can stop me from doing and saying, always, only what fits the nature of which I am a part.
 
-## 3-8 - Book 3, section 8
+## 3.8 - Book 3, section 8
 
 **Literal (George Long, 1862)**
 
@@ -47,7 +51,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > In the mind of a person who has disciplined and cleansed himself you will find no rotten material, no filth, no raw sore merely papered over with skin. Nor is his life unfinished when death cuts it short — you could say the same of an actor who walks off before the play ends. And there is nothing fawning in him, nothing put on for show, nothing clinging too tightly to the world and nothing pulling away from it either, nothing that deserves criticism, nothing that tries to hide.
 
-## 4-26 - Book 4, section 26
+## 4.26 - Book 4, section 26
 
 **Literal (George Long, 1862)**
 
@@ -57,7 +61,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Have you seen those things? Then look at these as well. Don't upset yourself. Just be simple, nothing more. Is someone doing wrong? It is himself he is wronging. Has something happened to you? Very well — from the beginning of the world, everything that happens was assigned and spun out for you. In short, your life is short. You must use this present moment well, with reason and justice on your side. Be moderate even in your leisure.
 
-## 5-18 - Book 5, section 18
+## 5.18 - Book 5, section 18
 
 **Literal (George Long, 1862)**
 
@@ -67,7 +71,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Nothing happens to anyone that nature has not already fitted him to endure. The very same things happen to someone else, and either he fails to notice that they have happened, or he wants to show what a great spirit he has — so he stays steady and comes to no harm. It is a shame, then, if ignorance and conceit should prove stronger than wisdom.
 
-## 6-30 - Book 6, section 30
+## 6.30 - Book 6, section 30
 
 **Literal (George Long, 1862)**
 
@@ -77,7 +81,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Be careful that you don't end up turned into a Caesar, that you don't get stained with that dye — because things like that do happen. So keep yourself simple, kind, pure, serious, free from pretence, a lover of justice, reverent toward the gods, gentle, warm-hearted, and diligent in everything you ought to be doing. Try to go on being what philosophy wanted to make you. Respect the gods, and look after people. Life is short. From this earthly life there is only one thing worth taking away — a disposition of piety and actions done for others. Do everything as a pupil of Antoninus. Think about his steadiness in every action that fitted with reason, and his evenness in all things, and his devotion to the gods, and the calm look on his face, and his gentleness, and how little he cared about an empty reputation, and how hard he tried to understand things; and how he never let anything go by without first examining it most carefully and seeing it clearly; and how he put up with people who blamed him unfairly without ever blaming them back; and how he did nothing in a rush; and how he wouldn't listen to slanders, and how strict a judge he was of people's ways and behaviour; and how he wasn't given to scolding anyone, nor timid, nor suspicious, nor a clever-talker; and how little he needed — for housing, bedding, clothing, food, servants; and how hardworking and patient he was; and how, because he ate so sparingly, he could hold out until evening without needing any relief except at the usual hour; and his firmness and consistency in his friendships; and how he let anyone who disagreed with him speak freely; and the pleasure he took whenever someone pointed out something better to him; and how religious he was without being superstitious. Copy all of this, so that when your last hour comes you can have as clear a conscience as he had.
 
-## 7-38 - Book 7, section 38
+## 7.38 - Book 7, section 38
 
 **Literal (George Long, 1862)**
 
@@ -87,7 +91,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > There's no reason to distress ourselves about such things, since they take no notice of us either way.
 
-## 8-31 - Book 8, section 31
+## 8.31 - Book 8, section 31
 
 **Literal (George Long, 1862)**
 
@@ -97,7 +101,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Augustus' household — his wife, his daughter, his children and their children, his forebears, his sister, Agrippa, his relatives, his intimates, his friends; Areius, Maecenas, his doctors, the priests who offered sacrifice — the whole circle is dead. Then move on to the others, thinking not of one man's death but of an entire family line ending, as with the Pompeii, and of what is carved on their tombs: "the last of his race." Then think how much trouble those before them took in order to leave a successor behind — and then that someone has to be the last. And here again, take in the extinction of a whole line.
 
-## 8-57 - Book 8, section 57
+## 8.57 - Book 8, section 57
 
 **Literal (George Long, 1862)**
 
@@ -107,7 +111,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > The sun seems to be poured out, and truly it is spread abroad in every direction, but it is not spilled. For this spreading is an extension: that is why its beams are called extensions, because they stretch outward. You can see what sort of thing a beam is if you watch sunlight coming through a narrow opening into a dark room; it stretches out in a straight line, and when it meets some solid body standing in the way and cutting off the air beyond it, it appears to be divided there — yet at that point the light stays where it is and neither slips away nor fades. Just so should the pouring forth and spreading of the understanding take place: not as a spilling but as an extension, without any violent or headlong collision with whatever stands in its way, and without falling downward, but fixed and shining on what receives it. For a thing will rob itself of the light if it does not let it in.
 
-## 9-21 - Book 9, section 21
+## 9.21 - Book 9, section 21
 
 **Literal (George Long, 1862)**
 
@@ -117,7 +121,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Stopping activity, coming to rest from motion and from opinion — in a sense, a kind of death — is not an evil. Now turn your mind to thinking about your life: your life as a child, as a young man, as a grown man, as an old man; for each of these stages involved a change that was a death. Is there anything here to be afraid of? Next turn your mind to the life you lived under your grandfather, then to the life you lived under your mother, then to the life you lived under your father; and as you notice many other differences, changes, and endings, ask yourself: is this anything to be afraid of? In the same way, then, neither is the ending, the stopping, and the change of your whole life something to be afraid of.
 
-## 10-19 - Book 10, section 19
+## 10.19 - Book 10, section 19
 
 **Literal (George Long, 1862)**
 
@@ -127,7 +131,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Think about what sort of people men are when they are eating, sleeping, procreating, relieving their bodies, and so on. And then think about what sort of people they become when they have power and behave like tyrants, or when they are angry and scolding from a position of authority. Only a short while ago, how many people they were slaves to, and over what matters; and after a little while, think about what condition they will be in then.
 
-## 11-20 - Book 11, section 20
+## 11.20 - Book 11, section 20
 
 **Literal (George Long, 1862)**
 
@@ -137,7 +141,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > The airy part of you and all the fiery parts mixed together in you — though by nature they tend upward — are here held down in this compound body, which is made up of them, in obedience to the ordering of the universe. So too the whole of the earthy part in you and the watery part: though their tendency is downward, they are lifted up and hold a position that is not natural to them. That is how the elemental parts obey the universal nature; for once they have been set in any place, they necessarily stay there until the universal gives the signal for dissolution again. Is it then so strange that your mind alone should refuse to obey and be dissatisfied with its own place? No force is being put on it; it is given only what suits its nature — and still it will not submit, but is pulled the other way. For the movement toward injustice and intemperance, anger, grief and fear, is nothing other than the behavior of someone who strays from nature. And when your ruling part is dissatisfied with anything that happens, it too abandons its post; for it was made for reverence toward the gods and piety just as much as for justice. These qualities, too, fall under the general heading of being content with how things are constituted — and in fact they come before acts of justice.
 
-## 11-31 - Book 11, section 31
+## 11.31 - Book 11, section 31
 
 **Literal (George Long, 1862)**
 
@@ -147,7 +151,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > And deep inside, my heart laughed.
 
-## 12-18 - Book 12, section 18
+## 12.18 - Book 12, section 18
 
 **Literal (George Long, 1862)**
 
@@ -157,7 +161,7 @@ in square brackets is an editorial supplement in the source, not the model's.
 
 > Whatever happens, always look closely at what it is that has given you this impression, and take it apart: its shape, its substance, what it is for, and the time by which it has to come to an end.
 
-## 12-36 - Book 12, section 36
+## 12.36 - Book 12, section 36
 
 **Literal (George Long, 1862)**
 
