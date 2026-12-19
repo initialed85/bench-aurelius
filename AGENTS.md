@@ -55,10 +55,28 @@ changes, or the contract tests will (correctly) fail.
 
 - Woodpecker's `.woodpecker/lint.yaml` is a **byte-identical shared gate** across
   the bench repos (sha256 `6a55c928255437b0…`) — copy it, do not edit it locally.
-- Builds pin one CI node's dockerd via `DOCKER_HOST=tcp://docker-beefcake-ci-1:2375`
-  rather than balancing across the node pool, because a step is a pod and the
-  pin is what keeps that node's layer cache warm. See the header comment in
-  bench-chroma-rush's `.woodpecker/build.yaml` for the full rationale before
-  changing it. (An earlier note here claimed `ci-2`'s daemon had been down since
-  2026-11-08; that is unverified — the node names are in-cluster DNS and do not
-  resolve off-cluster. Confirm with `kubectl` before relying on it.)
+
+- **Docker builds must pin `DOCKER_HOST=tcp://docker-beefcake-ci-1:2375`.** A step
+  is a pod with no docker socket, so it talks to a node's own dockerd, published
+  over TCP by the `expose-docker-api-for-woodpecker` spec and named by a per-node
+  Service. One node per repo keeps that node's layer cache warm — pinning is
+  deliberate. Do **not** rebalance across the four-node pool.
+
+  Do not read that pin as "the other nodes are fine". They are not: as measured
+  2026-12-15, `beefcake-ci-2`, `ocnus-ci-1` and `ocnus-ci-2` have `docker.service`
+  **inactive and disabled**, no `:2375` listener, while still carrying a Service
+  and hand-written Endpoints — so from YAML all four look identical and only one
+  works (`home-ops clusters/dev/applications/woodpecker/README.md:405-416`).
+  Copying the `-ci-2` spelling dies on the first command; that cost two red
+  driftline pipelines to diagnose. If `beefcake-ci-1`'s listener ever goes away,
+  that *is* incident territory — nothing else can take its place.
+
+  Sources: chroma-rush `.woodpecker/build.yaml` header, `SERVICES.md:339`, and the
+  woodpecker README's "Where builds run" section, which also documents the
+  alternative shape (per-workflow `docker:dind`) for when a service needs the
+  workspace.
+
+- **A build's first run after a node is added may fail with `Cannot connect to the
+  Docker daemon`** even though the listener is up: the EndpointSlice kube-proxy
+  programs lags the Endpoints object. Treat that run as disposable and re-run
+  before debugging the Dockerfile (`README.md:453-459`).
