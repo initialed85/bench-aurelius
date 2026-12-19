@@ -1,4 +1,11 @@
+# web app (ticket 4)
 dist/
 node_modules/
 *.log
 .DS_Store
+
+# dataset tooling
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
