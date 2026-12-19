@@ -200,3 +200,118 @@ def test_passage_id_is_escaped_for_use_in_an_attribute() -> None:
     out = prerender.render(template, {"id": '1" onmouseover="x', "book": 1, "section": 1,
                                       "literal": "t", "modern": "m"}, 487, modern_open=False)
     assert 'data-passage-id="1&quot; onmouseover=&quot;x"' in out
+
+
+def test_every_page_carries_a_favicon_that_costs_no_request(dist: Path) -> None:
+    """A missing favicon is not cosmetic: browsers request /favicon.ico anyway,
+    and the 404 it logs drops the Lighthouse best-practices score to 96.
+
+    Inlining an SVG data URI removes the request instead of serving a file, so
+    the fix costs zero bytes of blocking resource.
+    """
+    ids = json.loads((dist / "passage-ids.json").read_text(encoding="utf-8"))
+    missing = []
+    for pid in ids[:40] + ["index.html"]:
+        f = dist / "p" / f"{pid}.html" if pid != "index.html" else dist / "index.html"
+        page = f.read_text(encoding="utf-8")
+        if 'rel="icon"' not in page or "data:image/svg+xml" not in page:
+            missing.append(f.name)
+    assert not missing, f"pages without an inlined favicon: {missing}"
+
+
+def test_every_page_has_a_description_and_the_appendix_discloses_its_status(dist: Path) -> None:
+    """Deep links are shared; a description makes the preview say what the
+    passage is. The appendix must not preview as if it were Marcus Aurelius."""
+    ids = json.loads((dist / "passage-ids.json").read_text(encoding="utf-8"))
+    for pid in ids:
+        for suffix in ("", "--modern"):
+            page = (dist / "p" / f"{pid}{suffix}.html").read_text(encoding="utf-8")
+            m = re.search(r'<meta name="description" content="([^"]*)"', page)
+            assert m, f"{pid}{suffix}: no meta description"
+            desc = html.unescape(m.group(1))
+            assert len(desc) > 20, f"{pid}{suffix}: description too thin ({desc!r})"
+
+    app = (dist / "p" / "app.428.html").read_text(encoding="utf-8")
+    app_desc = html.unescape(re.search(r'name="description" content="([^"]*)"', app).group(1))
+    assert "invented" in app_desc.lower(), (
+        f"appendix preview must disclose its status, got: {app_desc!r}"
+    )
+    # and a canonical page must not inherit that disclosure
+    canon = html.unescape(re.search(r'name="description" content="([^"]*)"',
+                                    (dist / "p" / "7.40.html").read_text(encoding="utf-8")).group(1))
+    assert "invented" not in canon.lower()
+
+
+def test_aria_controls_points_at_an_element_that_exists(dist: Path) -> None:
+    """`aria-controls="interpretation"` is a promise. With no matching id in the
+    built output it names nothing, and assistive tech gets a control wired to
+    nothing -- so check every file, not a sample."""
+    broken = []
+    for f in dist.glob("p/*.html"):
+        page = f.read_text(encoding="utf-8")
+        m = re.search(r'aria-controls="([^"]+)"', page)
+        if not m:
+            broken.append(f"{f.name}: no aria-controls")
+        elif f'id="{m.group(1)}"' not in page:
+            broken.append(f"{f.name}: aria-controls={m.group(1)!r} has no target")
+    assert not broken, f"{len(broken)} file(s) with a dangling aria-controls: {broken[:5]}"
+
+
+def test_the_panel_button_labels_what_will_happen(dist: Path) -> None:
+    """The ticket requires "Hide interpretation" when the panel is open. In the
+    first paint, not just after a click -- a deep link with modern=1 renders open,
+    so a button still offering to open it is lying about its own state."""
+    for pid in ("7.40", "app.428"):
+        closed = (dist / "p" / f"{pid}.html").read_text(encoding="utf-8")
+        opened = (dist / "p" / f"{pid}--modern.html").read_text(encoding="utf-8")
+
+        assert "Modern interpretation" in closed and 'aria-expanded="false"' in closed
+        assert "Hide interpretation" in opened, f"{pid}: open variant must offer to hide"
+        assert 'aria-expanded="true"' in opened
+
+        # and each variant's button agrees with its own section's hidden state
+        closed_tag = closed.split('<section class="interpretation"')[1].split(">")[0]
+        open_tag = opened.split('<section class="interpretation"')[1].split(">")[0]
+        assert "hidden" in closed_tag, "closed variant must ship with the panel hidden"
+        assert "hidden" not in open_tag, "open variant must not be hidden"
+
+
+def test_the_panel_label_hook_is_live_not_dead_markup(dist: Path) -> None:
+    """`data-interpretation-label` only means something if app.js writes to it.
+    Markup with no writer is a hook nobody uses and a reviewer's finding.
+
+    Asserted as an actual assignment near the selector, not merely the presence
+    of the string: a constant that nothing ever assigns to would pass the weaker
+    check and still ship a dead hook.
+    """
+    js = (dist / "app.js").read_text(encoding="utf-8")
+    lines = js.splitlines()
+    hits = [i for i, ln in enumerate(lines) if "data-interpretation-label" in ln]
+    assert hits, "app.js never mentions the label hook"
+
+    assigned = any(
+        re.search(r"\.textContent\s*=|\.innerText\s*=|setAttribute\(", lines[j])
+        for i in hits
+        for j in range(i, min(i + 4, len(lines)))
+    )
+    assert assigned, (
+        "app.js selects data-interpretation-label but never writes to it -- "
+        "a dead hook, which is how the label swap went missing before"
+    )
+    assert "Hide interpretation" in js, "app.js cannot produce the open-state label"
+
+
+def test_the_appendix_disclosure_sits_outside_the_hidden_panel(dist: Path) -> None:
+    """The invented-notice must be readable without opening the interpretation
+    panel. A disclosure inside a `hidden` section is present in the markup and
+    absent for every reader -- and greps clean either way, which is exactly how
+    this slipped through before."""
+    page = (dist / "p" / "app.428.html").read_text(encoding="utf-8")
+    sec_start = page.index('<section class="interpretation"')
+    sec_end = page.index("</section>", sec_start)
+    notice = page.index("data-invented-notice")
+
+    assert notice > sec_end, "appendix notice is inside the hidden panel"
+    assert "hidden" in page[sec_start:sec_start + 200], "test is not checking what it thinks"
+    # canonical pages must not carry the appendix's disclosure at all
+    assert "data-invented-notice" not in (dist / "p" / "7.40.html").read_text(encoding="utf-8")

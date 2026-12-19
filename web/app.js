@@ -54,6 +54,9 @@
     return document.querySelector("[data-interpretation]");
   }
 
+  var LABEL_OPEN = "Hide interpretation";
+  var LABEL_CLOSED = "Modern interpretation";
+
   function setPanel(open, push) {
     var el = panel();
     if (!el) return;
@@ -61,6 +64,10 @@
     else el.setAttribute("hidden", "");
     var btn = document.querySelector("[data-interpretation-toggle]");
     if (btn) btn.setAttribute("aria-expanded", String(open));
+    /* The button names the action it will perform, so its text has to track the
+       panel -- otherwise it keeps offering to open something already open. */
+    var label = document.querySelector("[data-interpretation-label]");
+    if (label) label.textContent = open ? LABEL_OPEN : LABEL_CLOSED;
     if (push) syncUrl();
   }
 

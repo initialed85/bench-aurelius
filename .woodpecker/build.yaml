@@ -30,8 +30,24 @@
 # trusted.security in Woodpecker, which registration does not grant. Dropped for
 # least privilege; if a future step ever needs dind, it needs that flag first.
 steps:
+  - name: test
+    # The dataset and the prerendered output are the product; nothing here checks them before the
+    # image ships. This runs the whole pytest suite (render contract, no-audio, prerender, dataset)
+    # so a regression fails the build instead of the site. PEP 668 blocks pip into the system
+    # interpreter, hence the venv -- same as CI's local instructions and AGENTS.md.
+    image: docker.io/library/python:3.12-alpine
+    commands:
+      - python -m venv /tmp/venv
+      - /tmp/venv/bin/pip install --quiet --disable-pip-version-check pytest
+      - /tmp/venv/bin/python -m pytest tests/ -q
+    # Only pytest runs in CI. The smoke and browser suites need a running server and a real
+    # Chrome, which a build pod has neither of; test_no_audio.py and the render contract cover the
+    # same invariants statically, and scripts/{smoke,browser}-test.sh are run by hand.
+
   - name: build-and-push
     image: docker.io/library/docker:cli
+    depends_on:
+      - test
     environment:
       DOCKER_HOST: tcp://docker-beefcake-ci-1:2375
       IMAGE: docker.io/initialed85/aurelius-random
@@ -82,5 +98,9 @@ steps:
               env: PLUGIN_KNOWN_HOSTS
 
 when:
-  branch: master
+  # `main`, not chroma-rush's `master`: this repo's default branch is main
+  # (git symbolic-ref refs/remotes/origin/HEAD). Copying the prior art's gate verbatim
+  # left every push unmatched, so build-and-push and deploy-home-ops never fired and
+  # home-ops sat at ci-placeholder -- the live pod pulled an image that was never pushed.
+  branch: main
   event: push

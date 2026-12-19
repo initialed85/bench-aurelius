@@ -63,10 +63,17 @@ check "unknown asset 404s honestly" "404" "$(curl -s -o /dev/null -w '%{http_cod
 check "unknown passage falls back, not 404" "200" "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/?passage=99.99")"
 
 # --- honesty and safety ----------------------------------------------------
-if curl -s "$BASE/?passage=app.428" | grep -q "Invented appendix"; then
-  printf '  ok    appendix is labelled invented\n'
+# The notice must be readable WITHOUT opening the interpretation panel. Grepping
+# the raw HTML for the string passes even when it sits inside the `hidden`
+# section, i.e. invisible to every reader -- so cut the panel out first and only
+# then look for it.
+if curl -s "$BASE/?passage=app.428" | sed '1,/<\/section>/d' | grep -q "Invented appendix"; then
+  printf '  ok    appendix disclosure is visible outside the panel\n'
 else
-  printf '  FAIL  appendix missing its invented notice\n'; FAIL=1
+  printf '  FAIL  appendix disclosure missing or hidden inside the panel\n'; FAIL=1
+fi
+if curl -s "$BASE/?passage=7.40" | grep -q "Invented appendix"; then
+  printf '  FAIL  canonical passage carries the appendix disclosure\n'; FAIL=1
 fi
 if curl -s "$BASE/" | grep -q "root:"; then
   printf '  FAIL  traversal leaked file contents\n'; FAIL=1

@@ -35,6 +35,13 @@ ROMAN = [
     "IX", "X", "XI", "XII", "XIII", "XIV", "XV",
 ]
 
+# Shown under the attribution of the one invented entry, in both panel states.
+# It sits outside the interpretation section on purpose -- see the template.
+NOTICE = (
+    '<p class="notice" data-invented-notice>Invented appendix \u2014 not Marcus '
+    'Aurelius, not George Long.</p>'
+)
+
 # Only these shapes may reach the filesystem. ids come from our own dataset,
 # but the nginx rewrite passes $arg_passage through unsanitised, so the build
 # refuses to create anything that could resolve outside p/.
@@ -69,6 +76,17 @@ def render(template: str, p: dict, counter: int, *, modern_open: bool) -> str:
     pressed = "true" if modern_open else "false"
 
     out = template
+    # A per-passage description so a shared deep link preview says what the
+    # passage actually is. Truncated on a word boundary; the appendix leads with
+    # its invented status rather than pretending to be Long.
+    if appendix:
+        blurb = f"Appendix · {pid.split('.')[-1]} — an invented later hand, not Marcus Aurelius."
+    else:
+        snippet = re.sub(r"\s+", " ", p["literal"]).strip()
+        if len(snippet) > 150:
+            snippet = snippet[:150].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+        blurb = f"{ref} — {snippet}"
+
     for token, value in {
         "COUNTER": str(counter),
         "WATERMARK": watermark_of(p),
@@ -79,20 +97,23 @@ def render(template: str, p: dict, counter: int, *, modern_open: bool) -> str:
         "TITLE": html.escape(title, quote=False),
         "CSS_PATH": "/style.css",
         "ID": html.escape(pid, quote=True),
+        "DESCRIPTION": html.escape(blurb, quote=True),
+        # The label has to be right in the FIRST paint, not only after a click:
+        # a deep link with modern=1 renders the panel open, so the button must
+        # already read "Hide interpretation" or it lies about its own state.
+        "INTERP_LABEL": "Hide interpretation" if modern_open else "Modern interpretation",
+        "APPENDIX_NOTICE": NOTICE if appendix else "",
     }.items():
         out = out.replace("{{" + token + "}}", value)
 
-    out = out.replace("<section class=\"interpretation\" data-interpretation hidden>",
-                      f"<section class=\"interpretation\" data-interpretation{hidden}>")
+    out = out.replace("<section class=\"interpretation\" id=\"interpretation\" data-interpretation hidden>",
+                      f"<section class=\"interpretation\" id=\"interpretation\" data-interpretation{hidden}>")
     out = out.replace('data-interpretation-toggle aria-expanded="false" aria-controls="interpretation"',
                       f'data-interpretation-toggle aria-expanded="{expanded}" aria-controls="interpretation"')
-    # The interpretation is the appendix's, so it must be labelled as invented,
-    # not presented as a plain-English gloss on Long's Latin.
-    if appendix:
-        out = out.replace(
-            "<h2>Plain English</h2>",
-            "<h2>Plain English</h2>\n        <p class=\"notice\" data-invented-notice>Invented appendix — not Marcus Aurelius, not George Long.</p>",
-        )
+    # The interpretation is the appendix's, so it must be labelled as invented.
+    # This lives in the always-visible attribution block (see APPENDIX_NOTICE),
+    # NOT in the interpretation section: that section is `hidden` unless the
+    # panel is open, and a disclosure nobody can see is not a disclosure.
     return out
 
 

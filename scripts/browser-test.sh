@@ -27,10 +27,13 @@ if [ -z "$CHROME" ]; then
   echo "SKIP  no Chrome found; browser test not run"
   exit 0
 fi
-if ! curl -sf -o /dev/null "$BASE/healthz"; then
-  echo "SKIP  nothing serving at $BASE (start it first)"
+if ! curl -sf -o /dev/null "$BASE/passage-ids.json" && ! curl -sf -o /dev/null "$BASE/healthz"; then
+  echo "SKIP  nothing serving $BASE that can answer for passage-ids.json or /healthz"
   exit 0
 fi
+# The test needs real files (a passage page, app.js, the id manifest) but not the
+# nginx map, so it works against a plain static server too -- which is why the
+# probe above accepts either, and why this does not require a built image.
 
 python3 - "$DIST" <<'PY'
 import pathlib, sys
@@ -80,6 +83,16 @@ window.addEventListener('load', function(){
 pathlib.Path(sys.argv[1], "__browser-test.html").write_text(
     src.replace("</body>", test + "</body>"), encoding="utf-8")
 PY
+
+if ! curl -sf -o /dev/null "$BASE/__browser-test.html"; then
+  rm -f "$PAGE"
+  echo "FAIL  $BASE is not serving $DIST (test page 404s)."
+  echo "      Point this at a server rooted on that directory, e.g.:"
+  echo "        python3 -m http.server <port> --directory $DIST"
+  echo "      An image-backed container serves its own baked copy and cannot see"
+  echo "      this file; that is not a pass and not a fail of the app."
+  exit 1
+fi
 
 DOM=$(timeout 90 "$CHROME" --headless --disable-gpu --no-sandbox \
       --virtual-time-budget=15000 --dump-dom "$BASE/__browser-test.html" 2>/dev/null)

@@ -18,16 +18,20 @@ JavaScript, and the passage text is in the first paint.
 | `scripts/prerender.py` | renders `dist/`: one HTML file per passage per panel state, plus `index.html`, `passage-ids.json` and the generated `nginx-paths.conf`. |
 | `web/style.css`, `web/app.js` | the design system and the progressive-enhancement layer. |
 | `nginx.conf` | routing. Deep links resolve through a generated exact-match map — config, not application logic. |
-| `scripts/smoke-test.sh` | 16 assertions against a running container. |
+| `scripts/smoke-test.sh` | End-to-end assertions against a running container: routing, content types, honest 404s, no audio, no third-party requests. |
 | `tests/` | dataset validation, the render contract, the no-audio gate, and prerender output checks. |
 
 ## Build and run
 
 ```sh
-.venv/bin/python -m pytest tests/ -q        # 56 tests
+.venv/bin/python -m pytest tests/ -q        # dataset, render contract, no-audio, prerender
+
 docker build -t aurelius-random .
-scripts/smoke-test.sh aurelius-random 8099  # 16 checks against a live container
+scripts/smoke-test.sh aurelius-random 8099 # against a live container
 ```
+
+Both print a count of what they ran; nothing here hardcodes an expected total,
+because a number in prose goes stale the first time a test is added.
 
 `.venv/` is expected: this image ships PEP 668-managed system Python, so
 `pip install` outside a venv is refused.
@@ -41,6 +45,18 @@ python3 -m http.server --directory dist 8099
 
 The static server is not quite nginx — `/?passage=7.40` needs the map, so use
 `nginx.conf` for anything beyond `/p/<id>.html`.
+
+The browser suite runs against whatever is serving `dist/`, and does not need
+nginx or Docker (it exercises `/p/<id>.html`, `app.js` and the id manifest,
+all real files):
+
+```sh
+scripts/browser-test.sh dist http://127.0.0.1:8099
+```
+
+Pointing it at an image-backed container instead fails loudly on purpose: that
+container serves its own baked copy and cannot see the test page written into
+`dist/`, which is not a pass and not a defect in the app.
 
 ## URLs
 
@@ -97,13 +113,34 @@ this tree.
 
 ## Performance
 
-Measured locally against the built image (cluster numbers still to be recorded):
+Lighthouse 13.9.1, mobile emulation, against the built image — **every category
+100** (performance, accessibility, best-practices, SEO). First Contentful Paint
+0.8 s, Total Blocking Time 40 ms, Cumulative Layout Shift 0.
+
+Two things were below the bar before they were fixed, and neither is visible by
+reading the page:
+
+- A missing favicon cost 4 points of best-practices, because browsers request
+  `/favicon.ico` whether or not the page asks for one, and the 404 lands in the
+  console. Fixed by inlining an SVG data URI, which removes the request instead
+  of serving a file — no extra blocking resource.
+- No `<meta name="description">` cost 10 points of SEO. Every page now has one,
+  built from the passage itself so a shared deep link previews as the passage it
+  is; the appendix's leads with its invented status rather than passing off as
+  Long.
+
+Measured transfer sizes:
 
 | | raw | gzip |
 |---|---|---|
-| passage page | 4,115 B | 1,701 B |
+| passage page | 4,663 B | 1,934 B |
 | `style.css` | 10,761 B | 3,748 B |
-| `app.js` | 7,796 B | 2,826 B |
+| `app.js` | 6,946 B | 2,684 B |
+| `passage-ids.json` | 3,425 B | 1,111 B |
 
-TTFB from the host is ~0.7 ms. The dataset itself (169 KB gzipped) is never sent
-to a reader — only the 4 KB id manifest, and only when "Another thought" is used.
+TTFB from the host is ~1.1 ms. The dataset itself (169 KB gzipped) is never sent
+to a reader — only the 3.4 KB id manifest, and only when "Another thought" is used.
+
+**Caveat:** these are localhost numbers under Lighthouse's own throttling. The
+cluster TTFB <100 ms target still needs a real deployment to measure, and the
+acceptance bar is a run against the deployed URL, not this one.
