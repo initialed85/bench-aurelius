@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PRERENDER = ROOT / "scripts" / "prerender.py"
 CONTRACT = ROOT / "tests" / "render_contract.json"
 
+# The canonical provenance claim, spelled the way the build spells it.
+CANONICAL_CREDIT = "George Long translation · 1862 · public domain"
+
 
 @pytest.fixture(scope="module")
 def dist(tmp_path_factory) -> Path:
@@ -117,6 +120,37 @@ def test_appendix_is_marked_as_invented_in_the_output(dist: Path) -> None:
 
     # and the canonical pages must not claim it
     assert "Invented appendix" not in read(dist, "12.35.html")
+
+
+def test_footer_credit_matches_what_the_page_actually_is(dist: Path) -> None:
+    """The footer is a claim about provenance, so it cannot be a constant.
+
+    A hardcoded "George Long translation · 1862 · public domain" is true of
+    every canonical page and false of app.428 -- and it shipped that way under
+    the appendix's own "not George Long" notice, i.e. the page contradicted
+    itself. The credit has to vary with the passage.
+
+    The check is for the *affirmative* claim, not for the words: the appendix
+    footer legitimately contains "not George Long, not 1862" as a negation, so
+    scanning for those words would flag the disclaimer itself.
+    """
+    footer_re = re.compile(r"<footer[^>]*>(.*?)</footer>", re.DOTALL)
+
+    def footer_of(name: str) -> str:
+        m = footer_re.search(read(dist, name))
+        assert m, f"{name} has no footer element"
+        return m.group(1)
+
+    appendix = footer_of("app.428.html")
+    assert CANONICAL_CREDIT not in appendix, (
+        "appendix footer claims the canonical credit verbatim"
+    )
+    assert "invented pastiche" in appendix.lower(), "appendix footer must say what it is"
+
+    # the canonical claim must survive on a real page, or the fix was a deletion
+    assert CANONICAL_CREDIT in footer_of("12.35.html"), (
+        "canonical pages must still credit George Long 1862"
+    )
 
 
 def test_root_serves_a_passage_without_a_query_string(dist: Path) -> None:

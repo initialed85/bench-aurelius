@@ -42,6 +42,16 @@ NOTICE = (
     'Aurelius, not George Long.</p>'
 )
 
+# Footer credit, per passage. The canonical claim is true for the canonical
+# text and false for the appendix, so it cannot be a constant in the template:
+# an invented pastiche credited to "George Long · 1862 · public domain" is a
+# silent misattribution sitting on the same page as its own disclaimer.
+FOOTER_CANONICAL = "George Long translation \u00b7 1862 \u00b7 public domain"
+FOOTER_APPENDIX = (
+    "Invented pastiche \u00b7 not George Long, not 1862 \u00b7 no public-domain claim"
+)
+
+
 # Only these shapes may reach the filesystem. ids come from our own dataset,
 # but the nginx rewrite passes $arg_passage through unsanitised, so the build
 # refuses to create anything that could resolve outside p/.
@@ -103,6 +113,7 @@ def render(template: str, p: dict, counter: int, *, modern_open: bool) -> str:
         # already read "Hide interpretation" or it lies about its own state.
         "INTERP_LABEL": "Hide interpretation" if modern_open else "Modern interpretation",
         "APPENDIX_NOTICE": NOTICE if appendix else "",
+        "FOOTER": FOOTER_APPENDIX if appendix else FOOTER_CANONICAL,
     }.items():
         out = out.replace("{{" + token + "}}", value)
 
