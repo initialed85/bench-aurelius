@@ -50,6 +50,7 @@ APPARATUS_PATTERNS = [
     (r"†|‡", "footnote dagger"),
     (r"\[\s*\d+\s*\]", "note reference"),
     (r"\b2em\b|\b3em\b", "CSS length left in text"),
+    (r"\s+[;:,.!?](?=\s|$)", "punctuation stranded by a stripped footnote"),
     (r"\[\s*(?:https?://|\w+:\S*\.\w+)\]", "raw link"),
     (r"^(?:THE THOUGHTS|MARCUS AURELIUS ANTONINUS|\d{1,3})\.", "title artefact"),
 ]

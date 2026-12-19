@@ -45,14 +45,14 @@ inferred:
 
 | book | sections | words | | book | sections | words |
 |------|---------:|------:|-|------|---------:|------:|
-| I    | 17 | 2 810 | | VII  | 75 | 4 282 |
+| I    | 17 | 2 809 | | VII  | 75 | 4 282 |
 | II   | 17 | 2 332 | | VIII | 61 | 4 480 |
 | III  | 16 | 2 805 | | IX   | 42 | 4 211 |
 | IV   | 51 | 4 257 | | X    | 38 | 4 499 |
 | V    | 36 | 4 425 | | XI   | 39 | 3 855 |
-| VI   | 59 | 4 501 | | XII  | 36 | 3 097 |
+| VI   | 59 | 4 501 | | XII  | 36 | 3 096 |
 |      |    |      | |      |    |      |
-| **total** | **487** | **45 554** | | | | |
+| **total** | **487** | **45 552** | | | | |
 
 The extractor fails loudly if any book's numbering has a gap, so a silent
 re-division is not possible.
@@ -80,7 +80,13 @@ Dropped, because it is apparatus rather than the passage:
   "Odyssey, ix. 413." and "Hesiod, Works and Days, 184.");
 * the small-caps setting of each book's opening word, which the source stores
   as a drop-cap plus an upper-case remainder (`{{dropinitial|T}}HE substance`
-  -> "The substance", not "THE substance").
+  -> "The substance", not "THE substance");
+
+Where removing apparatus leaves punctuation stranded in the middle of a
+sentence, the space is closed up again: a footnote between a word and its
+semicolon produced "giddiness ;" in 1.17, and "young and perfect ." in 12.23.
+Long's text never spaces before punctuation, so the extractor rejoins them and
+the validator rejects any that survive.
 
 Continuation paragraphs - where the edition runs a passage on without a new
 number (for example the second paragraph of Book IV §49, the leaf simile in
@@ -111,8 +117,8 @@ canonical count stays 487. The line "The oil returns on Thursday" is deliberate
    (checked by the extractor and by `tests/test_passages.py`).
 2. **Same text as an independent edition.** Per-book word counts agree with
    the Standard Ebooks edition of Long's translation (its `<p>` prose,
-   headings and footnotes excluded) to within -0.95% .. +0.31% for eleven
-   books and +1.45% for Book XI (45 554 vs 45 487 words overall, +0.15%). The
+   headings and footnotes excluded) to within -0.99% .. +0.31% for eleven
+   books and +1.45% for Book XI (45 552 vs 45 487 words overall, +0.14%). The
    Book XI difference is the quoted-source lines noted above.
 3. **Spot-checked against the raw wikitext.** A seeded random sample of 14
    passages spanning all twelve books was compared against a fresh
@@ -160,6 +166,12 @@ canonical count stays 487. The line "The oil returns on Thursday" is deliberate
 `scripts/generate_modern.py` asks an OpenAI-compatible chat model to restate
 each passage; the prompt, model and parameters are in that file, and results
 are cached in `.cache/modern.jsonl` so a rerun only fills what is missing.
+Each cache record carries a fingerprint of the `literal` it was made from, so
+a passage whose literal changes under a stable id is restated again rather than
+served a stale restatement. The cache is resumable and never authoritative: a
+filtered run (`--book N`) regenerates that book and merges the results back by
+id, leaving the rest of the dataset - including the appendix entry - untouched.
+Deleting the cache and rerunning regenerates every modern text from scratch.
 
 These are restatements, not interpretations: no commentary, no examples, no
 added meaning. They are generated text and should be treated as such -

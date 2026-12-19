@@ -216,3 +216,74 @@ def test_extractor_round_trips_the_committed_dataset() -> None:
                  if p.get("invented") is not True]
     assert [p["id"] for p in fresh] == [p["id"] for p in committed]
     assert [p["literal"] for p in fresh] == [p["literal"] for p in committed]
+
+
+# --- the generator must never truncate the dataset ---------------------------
+
+def test_per_book_run_does_not_truncate_the_dataset(tmp_path: Path,
+                                                     passages: list[dict]) -> None:
+    """`--book N` narrows what is generated, never what is written back.
+
+    It used to filter the passage list and write that subset back, so one
+    per-book run left 36 of 488 entries and dropped app.428.
+    """
+    import subprocess
+
+    dataset = passages
+    target = tmp_path / "passages.json"
+    target.write_text(json.dumps(dataset, indent=1, ensure_ascii=False) + "\n",
+                      encoding="utf-8")
+    cache = tmp_path / "modern.jsonl"
+    cache.write_text("".join(
+        json.dumps({"id": p["id"], "modern": p["modern"]}, ensure_ascii=False) + "\n"
+        for p in dataset if p["modern"]
+    ), encoding="utf-8")
+
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "generate_modern.py"),
+         "--passages", str(target), "--cache", str(cache), "--book", "7"],
+        capture_output=True, text=True, timeout=300,
+    )
+    assert proc.returncode == 0, proc.stderr[-2000:]
+
+    out = json.loads(target.read_text(encoding="utf-8"))
+    assert len(out) == len(dataset), f"per-book run wrote {len(out)} of {len(dataset)} entries"
+    assert {p["id"] for p in out} == {p["id"] for p in dataset}, "ids were lost or reordered"
+    assert "app.428" in {p["id"] for p in out}, "the appendix entry was dropped"
+    assert out == dataset, "a per-book run altered text it was not asked to touch"
+
+
+def test_fresh_per_book_run_keeps_other_books_cached(tmp_path: Path,
+                                                     passages: list[dict]) -> None:
+    """`--fresh --book N` prunes that book's checkpoint, not the whole cache."""
+    from generate_modern import load_checkpoint, prune_checkpoint
+
+    cache = tmp_path / "modern.jsonl"
+    cache.write_text("".join(
+        json.dumps({"id": p["id"], "modern": p["modern"]}, ensure_ascii=False) + "\n"
+        for p in passages
+    ), encoding="utf-8")
+    book7 = {p["id"] for p in passages if p["book"] == 7}
+
+    done = prune_checkpoint(cache, book7)
+
+    assert not (book7 & set(done)), "pruned ids survived in the checkpoint"
+    assert len(done) == len(passages) - len(book7)
+    assert load_checkpoint(cache) == done, "checkpoint file and returned map disagree"
+
+
+def test_a_changed_literal_is_not_served_from_a_stale_cache_entry(
+        passages: list[dict]) -> None:
+    """The cache records the literal it restated, so extractor fixes propagate."""
+    from generate_modern import literal_fingerprint, stale_ids
+
+    done = {p["id"]: (p["modern"], literal_fingerprint(p["literal"])) for p in passages}
+    assert not stale_ids(passages, done), "unmodified literals reported as stale"
+
+    edited = [dict(p) for p in passages]
+    edited[0]["literal"] += " Among the Quadi at the Granua."
+    assert stale_ids(edited, done) == {edited[0]["id"]}, \
+        "a literal that changed under a stable id was not marked stale"
+
+    legacy = {i: (m, None) for i, (m, _) in done.items()}
+    assert not stale_ids(edited, legacy), "pre-fingerprint records should still be trusted"

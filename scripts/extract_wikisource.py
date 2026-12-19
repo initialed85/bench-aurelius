@@ -111,6 +111,12 @@ def clean_wikitext(wt: str) -> str:
     wt = re.sub(r"\[\s*(?:\d+|[aivxl]+|[Nn]\d*)\s*\]", " ", wt)      # note markers
     wt = wt.replace("†", " ").replace("‡", " ")                      # dagger markers
     wt = re.sub(r"(?i)<br\s*/?>", " ", wt)
+    # Stripping a footnote that sat against punctuation leaves the punctuation
+    # stranded behind a space ("giddiness<ref>...</ref> ;" -> "giddiness ;").
+    # Long's text never spaces before punctuation, so pull it back up. Requires
+    # whitespace on both sides so that ellipses and spaced dashes survive:
+    # "text ... more" and "word - word" are untouched.
+    wt = re.sub(r"\s+([;:,.!?])(?=\s|$)", r"\1 ", wt)
     return wt
 
 

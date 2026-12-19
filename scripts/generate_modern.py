@@ -22,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -95,8 +96,30 @@ def complete(base_url: str, key: str, model: str, temperature: float,
     return clean_output(choice.get("content") or "")
 
 
-def load_checkpoint(path: Path) -> dict[str, str]:
-    done: dict[str, str] = {}
+def literal_fingerprint(literal: str) -> str:
+    """Short hash of a passage's literal text.
+
+    Stored alongside each cached restatement so that a literal which changes
+    under a stable id (a fix to the extractor, say) is recognised as needing a
+    new restatement instead of being served stale from the cache. Records
+    written before this field existed have none and are still trusted.
+    """
+    return hashlib.sha256(literal.encode("utf-8")).hexdigest()[:16]
+
+
+def stale_ids(passages: list[dict], done: dict[str, tuple[str, str | None]]) -> set[str]:
+    """Ids whose cached restatement was made from different literal text."""
+    out = set()
+    for p in passages:
+        entry = done.get(p["id"])
+        if entry and entry[1] is not None and entry[1] != literal_fingerprint(p["literal"]):
+            out.add(p["id"])
+    return out
+
+
+def load_checkpoint(path: Path) -> dict[str, tuple[str, str | None]]:
+    """Return {id: (modern, literal fingerprint or None)} from the checkpoint."""
+    done: dict[str, tuple[str, str | None]] = {}
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
@@ -107,7 +130,33 @@ def load_checkpoint(path: Path) -> dict[str, str]:
             except json.JSONDecodeError:
                 continue
             if rec.get("modern"):
-                done[rec["id"]] = rec["modern"]
+                done[rec["id"]] = (rec["modern"], rec.get("literal"))
+    return done
+
+
+def prune_checkpoint(path: Path, drop_ids: set[str]) -> dict[str, tuple[str, str | None]]:
+    """Remove `drop_ids` from the checkpoint, keeping everything else.
+
+    `--fresh` used to delete the whole file, so `--fresh --book 3` threw away
+    the cached restatements of the other eleven books too.
+    """
+    if not path.exists():
+        return {}
+    kept: list[str] = []
+    done: dict[str, tuple[str, str | None]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if rec.get("id") in drop_ids:
+            continue
+        kept.append(line)
+        if rec.get("modern"):
+            done[rec["id"]] = (rec["modern"], rec.get("literal"))
+    path.write_text("".join(l + "\n" for l in kept), encoding="utf-8")
     return done
 
 
@@ -129,25 +178,36 @@ def main() -> int:
     ap.add_argument("--api-key", default=None)
     args = ap.parse_args()
 
-    passages = json.loads(Path(args.passages).read_text(encoding="utf-8"))
-    if args.book:
-        passages = [p for p in passages if p["book"] == args.book]
+    # `--book` narrows what gets *generated*; it must never narrow what gets
+    # written. Filtering the list in place and writing that back would leave a
+    # 36-passage dataset (and lose app.428) after one per-book run.
+    all_passages = json.loads(Path(args.passages).read_text(encoding="utf-8"))
+    selected = [p for p in all_passages if not args.book or p["book"] == args.book]
     # The appendix entry is Ed's approved wording, not a restatement of Long:
     # never send it to the model, keep the text as it stands.
-    todo_source = [p for p in passages if p.get("invented") is not True]
+    todo_source = [p for p in selected if p.get("invented") is not True]
 
+    fingerprints = {p["id"]: literal_fingerprint(p["literal"]) for p in all_passages}
     cache = Path(args.cache)
-    if args.fresh and cache.exists():
-        cache.unlink()
-    done = {} if args.fresh else load_checkpoint(cache)
+    if args.fresh:
+        if args.book:
+            done = prune_checkpoint(cache, {p["id"] for p in todo_source})
+        elif cache.exists():
+            cache.unlink()
+            done = {}
+        else:
+            done = {}
+    else:
+        done = load_checkpoint(cache)
 
-    todo = [p for p in todo_source if not done.get(p["id"])]
+    stale = stale_ids(all_passages, done)
+    todo = [p for p in todo_source if not done.get(p["id"]) or p["id"] in stale]
     if args.limit:
         todo = todo[:args.limit]
-    print(f"{len(passages)} passages, {len(todo)} pending ({len(done)} cached), "
-          f"model={args.model} workers={args.workers}", flush=True)
+    print(f"{len(all_passages)} passages ({len(selected)} in scope), {len(todo)} pending "
+          f"({len(done)} cached), model={args.model} workers={args.workers}", flush=True)
     if not todo:
-        write_passages(Path(args.passages), passages, done)
+        write_passages(Path(args.passages), all_passages, done)
         print("nothing to do")
         return 0
 
@@ -176,35 +236,43 @@ def main() -> int:
         futures = {pool.submit(work, p): p for p in todo}
         for n, fut in enumerate(as_completed(futures), start=1):
             pid, text = fut.result()
+            fingerprint = fingerprints[pid]
             if text.startswith("\x00"):
                 failures.append((pid, text[1:]))
                 print(f"  [{n}/{len(todo)}] {pid} FAILED {text[1:]}", flush=True)
                 continue
-            done[pid] = text
-            log.write(json.dumps({"id": pid, "modern": text}, ensure_ascii=False) + "\n")
+            done[pid] = (text, fingerprint)
+            log.write(json.dumps({"id": pid, "literal": fingerprint, "modern": text},
+                                 ensure_ascii=False) + "\n")
             log.flush()
             if n % 10 == 0 or n == len(todo):
                 rate = n / max(time.time() - started, 1e-6)
                 print(f"  [{n}/{len(todo)}] {rate:.1f}/s elapsed={time.time()-started:.0f}s", flush=True)
 
-    written = write_passages(Path(args.passages), passages, done)
-    print(f"wrote {args.passages}: {written}/{len(passages)} passages have a modern text; "
+    written = write_passages(Path(args.passages), all_passages, done)
+    print(f"wrote {args.passages}: {written}/{len(all_passages)} passages have a modern text; "
           f"{len(failures)} failures")
     for pid, err in failures[:10]:
         print(f"  failed {pid}: {err}")
     return 1 if failures else 0
 
 
-def write_passages(path: Path, passages: list[dict], done: dict[str, str]) -> None:
-    """Rewrite the dataset with `modern` filled, preserving field order."""
+def write_passages(path: Path, passages: list[dict], done: dict[str, str]) -> int:
+    """Rewrite the *whole* dataset with `modern` filled, preserving field order.
+
+    `passages` must be the complete file, not a filtered subset: entries with
+    no cached restatement keep whatever `modern` they already had, so a
+    per-book run can never blank or drop other books' work.
+    """
     out = []
     for p in passages:
+        entry = done.get(p["id"])
         record = {
             "id": p["id"],
             "book": p["book"],
             "section": p["section"],
             "literal": p["literal"],
-            "modern": done.get(p["id"], p.get("modern", "")),
+            "modern": entry[0] if entry else p.get("modern", ""),
         }
         # Carry the appendix markers through untouched.
         for field in ("invented", "attribution"):
