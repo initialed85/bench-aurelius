@@ -113,9 +113,11 @@ this tree.
 
 ## Performance
 
-Lighthouse 13.9.1, mobile emulation, against the built image — **every category
-100** (performance, accessibility, best-practices, SEO). First Contentful Paint
-0.8 s, Total Blocking Time 40 ms, Cumulative Layout Shift 0.
+The numbers that count are the deployed ones, measured against the live URL and
+given in full under "Against the deployment" below. A localhost run against the
+built image reads higher than reality on two counts, which is why it is not the
+headline: it flatters TTFB (no network path) and it hid the one accessibility
+deduction that only a real browser at the real URL surfaces.
 
 Two things were below the bar before they were fixed, and neither is visible by
 reading the page:
@@ -129,18 +131,46 @@ reading the page:
   is; the appendix's leads with its invented status rather than passing off as
   Long.
 
-Measured transfer sizes:
+Measured transfer sizes (as served by nginx, `Accept-Encoding: gzip`):
 
-| | raw | gzip |
+| | raw | gzip on the wire |
 |---|---|---|
-| passage page | 4,663 B | 1,934 B |
+| passage page (`/p/7.40.html`) | 4,906 B | 2,059 B |
+| root passage (`/`) | 4,855 B | 2,029 B |
 | `style.css` | 10,761 B | 3,748 B |
-| `app.js` | 6,946 B | 2,684 B |
+| `app.js` | 7,335 B | 2,848 B |
 | `passage-ids.json` | 3,425 B | 1,111 B |
 
-TTFB from the host is ~1.1 ms. The dataset itself (169 KB gzipped) is never sent
-to a reader — only the 3.4 KB id manifest, and only when "Another thought" is used.
+Those gzip figures are what nginx actually puts on the wire, not what a local
+`gzip -9` produces: nginx has no `gzip_comp_level` set, so it uses its default
+(level 1) and its own zlib build. `gzip -1` of the same files gives 2,071 / 3,748 /
+2,847 / 1,128 B — close, but the served column is the one a reader pays.
 
-**Caveat:** these are localhost numbers under Lighthouse's own throttling. The
-cluster TTFB <100 ms target still needs a real deployment to measure, and the
-acceptance bar is a run against the deployed URL, not this one.
+The dataset itself (169 KB gzipped) is never sent to a reader — only the 3.4 KB
+id manifest, and only when "Another thought" is used.
+
+### Against the deployment
+
+`https://aurelius-random.dev.initialed85.cc/`, measured 2026-12-19:
+
+- **TTFB 23–30 ms** over five cold requests (target: <100 ms). Lighthouse's own
+  server-response-time reads 10 ms, which is the server's share with the network
+  excluded; the curl figure is what a reader waits.
+- **Lighthouse 13.9.1 mobile: performance 100, best-practices 100, SEO 100**;
+  First Contentful Paint 0.9 s, Total Blocking Time 0 ms, CLS 0.
+- **Accessibility 94 on some passage pages, 100 on others** — the same stylesheet
+  either way. The single deduction is `color-contrast` on `.watermark`, the
+  `aria-hidden` ambient Roman numeral, which composites to `#f5efe6` on `#f7f3ec`
+  (1.03:1) in light mode. It is decoration: `aria-hidden="true"`, `opacity: 0.14`,
+  behind the card, no information in it. No *text* element fails contrast on any
+  page. Audited `?passage=7.40` and `?passage=4.1` report 94; `/`, `?passage=1.1`,
+  `?passage=12.35` and `?passage=7.48` report 100. Which pages trip it did not
+  reduce to a rule — the markup and computed styles are identical across them
+  (measured: same watermark rect, colour and opacity on 1.1 and 7.40), so the
+  variance is not explained here and is not claimed to be. Treat 94 on a passage
+  page as that decoration being seen, not as a legibility regression.
+
+Earlier revisions of this README claimed "every category 100" from a localhost
+run against the built image. That was true of the run and not of the deployment:
+the watermark contrast only shows up when the real light palette is measured in
+a real browser at the real URL. Numbers above are the deployed ones.

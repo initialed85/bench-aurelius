@@ -174,6 +174,13 @@
           if (!fresh) throw new Error("no main");
           document.title = doc.title;
           document.querySelector("main").replaceWith(fresh);
+          /* The footer carries the per-passage credit (the appendix makes no
+             public-domain claim), so it has to travel with the card. Replacing
+             only <main> left "George Long · 1862 · public domain" underneath an
+             invented pastiche -- a misattribution no test on the card could see. */
+          var freshFoot = doc.querySelector("[data-site-footer]");
+          var liveFoot = document.querySelector("[data-site-footer]");
+          if (freshFoot && liveFoot) liveFoot.replaceWith(freshFoot);
           try {
             history.pushState({ passage: next }, "", "/?passage=" + encodeURIComponent(next));
           } catch (e) {}

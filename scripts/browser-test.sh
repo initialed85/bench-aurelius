@@ -60,6 +60,33 @@ window.addEventListener('load', function(){
  pt.click(); ok('panel opens', !p.hasAttribute('hidden'));
  ok('aria-expanded follows', pt.getAttribute('aria-expanded')==='true');
  ok('URL records the open panel', /modern=1/.test(location.search), location.search);
+ /* Force the next random pick onto app.428. The footer credit travels with the
+    passage, and a footer left behind is invisible to every other layer: pytest
+    reads prerendered files, smoke-test fetches static ones, and only this
+    browser sees what app.js writes into the live document. Walking the random
+    pool would land on the appendix about once in 488 clicks -- i.e. never -- so
+    the pick is pinned instead of hoped for. */
+ function footerPhase(cb){
+   fetch('/passage-ids.json').then(function(r){return r.json();}).then(function(ids){
+     var cur=document.querySelector('[data-passage-id]');
+     var here=cur?cur.getAttribute('data-passage-id'):null;
+     var pool=ids.filter(function(x){return x!==here;});
+     var idx=pool.indexOf('app.428');
+     if(idx<0){cb(false,'app.428 missing from the id manifest');return;}
+     Math.random=function(){return (idx+0.5)/pool.length;};
+     document.querySelector('[data-another]').click();
+     setTimeout(function(){
+       var c2=document.querySelector('[data-passage-id]');
+       var got=c2?c2.getAttribute('data-passage-id'):null;
+       if(got!=='app.428'){cb(false,'pinned pick landed on '+got);return;}
+       var f=document.querySelector('[data-site-footer]');
+       var txt=f?f.textContent.replace(/\\s+/g,' ').trim():'';
+       if(/George Long translation/i.test(txt)){cb(false,'footer still credits Long: '+txt);return;}
+       if(!/Invented pastiche/i.test(txt)){cb(false,'footer does not say what it is: '+txt);return;}
+       cb(true,txt);
+     },700);
+   }).catch(function(e){cb(false,'phase threw: '+e.message);});
+ }
  var seen=[id0], n=0;
  function step(){
    var cur=document.querySelector('[data-passage-id]');
@@ -72,7 +99,10 @@ window.addEventListener('load', function(){
    ok('never repeats the one just read', !seen.slice(1).some(function(x,i){return x===seen[i];}), seen.join(','));
    ok('stayed on / (no fallback navigation)', location.pathname==='/', location.pathname);
    ok('every pick was distinct', new Set(seen).size===seen.length, seen.join(','));
-   document.documentElement.setAttribute('data-results', R.join(' | '));
+   footerPhase(function(passed, detail){
+     ok('footer credit follows the swapped passage onto the appendix', passed, detail);
+     document.documentElement.setAttribute('data-results', R.join(' | '));
+   });
  }
  document.querySelector('[data-another]').click(); setTimeout(step,400);
  }catch(err){ ok('harness ran without throwing', false, err.message);
@@ -107,7 +137,12 @@ if [ -z "$RESULTS" ]; then
 fi
 
 FAIL=0
-printf '%s' "$RESULTS" | tr '|' '\n' | sed 's/^ *//' | while IFS= read -r line; do
+# The trailing newline is load-bearing. Without it `read` hits EOF on the last
+# record, the loop body never runs for it, and the FINAL assertion is silently
+# dropped -- a check that can only ever report success by not existing. It was
+# doing exactly that ('every pick was distinct' went unreported for a whole
+# review cycle). Never trim this to printf '%s'.
+printf '%s\n' "$RESULTS" | tr '|' '\n' | sed 's/^ *//' | while IFS= read -r line; do
   [ -z "$line" ] && continue
   case "$line" in
     PASS*) printf '  ok    %s\n' "${line#PASS }" ;;

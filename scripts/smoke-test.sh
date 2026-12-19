@@ -48,7 +48,7 @@ fi
 check "deep link resolves the right passage" "Book VII &middot; 40" \
   "$(curl -s "$BASE/?passage=7.40" | grep -oE 'data-reference>[^<]+' | head -1 | sed 's/data-reference>//;s/·/\&middot;/')"
 check "modern=1 ships the panel open" "true" \
-  "$(curl -s "$BASE/?passage=7.40&modern=1" | grep -oE 'aria-expanded="[a-z]+"' | head -1 | grep -oE '[a-z]+\"$' | tr -d '"')"
+  "$(curl -s "$BASE/?passage=7.40&modern=1" | grep -oE 'aria-expanded="[a-z]+"' | head -1 | grep -oE '[a-z]+"$' | tr -d '"')"
 check "panel is closed by default" "hidden" \
   "$(curl -s "$BASE/?passage=7.40" | grep -oE '<section class="interpretation"[^>]*' | grep -c hidden | sed 's/1/hidden/')"
 
