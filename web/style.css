@@ -180,7 +180,21 @@ main {
 
 .thought {
   position: relative;
-  width: min(46rem, 100%);
+  /* Ticket 5: the card owns the window instead of sitting in a narrow column.
+     It asked for "maybe 80% / 90% viewport"; 88% is the middle of that and is
+     what ships.
+
+     The 100% term is a guard, not a live constraint: main's content box measures
+     90-97% of the viewport across 320px to 2560px (its own padding is
+     clamp(1rem, 4vw, 2.5rem) a side), so 88vw fits everywhere today. It stays so
+     that growing main's padding can never turn this into a horizontal scrollbar.
+     tests/test_card_width.py resolves the arithmetic across those widths and the
+     browser suite measures the laid-out ratio.
+
+     No rem ceiling on purpose -- a cap would quietly overrule the ticket on wide
+     screens. The cost is known and raised on the ticket rather than fixed here:
+     past roughly 2200px the passage runs to long lines. */
+  width: min(88vw, 100%);
 }
 
 /* The ambient Roman-numeral mark from the screenshots: decorative, hidden

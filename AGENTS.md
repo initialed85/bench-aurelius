@@ -50,6 +50,11 @@ changes, or the contract tests will (correctly) fail.
   uppercases it. DOM text is title-case.
 - The amber `#b88650` is only ~2.4:1 on white paper, which is why light mode
   uses a darker bronze. That is deliberate, not an inconsistency.
+- `.thought { width: min(88vw, 100%) }` is **not** a typography mistake to fix.
+  Ticket 5 asked for the card to take ~80–90% of the viewport; long lines on an
+  ultrawide are the accepted cost. `tests/test_card_width.py` fails if it stops
+  tracking the window, and `scripts/browser-test.sh` measures the laid-out
+  ratio — so if you want it narrower again, that is a ticket, not a nit.
 
 ## Build notes
 

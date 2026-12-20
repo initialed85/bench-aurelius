@@ -50,6 +50,20 @@ window.addEventListener('load', function(){
  var el=document.querySelector('[data-passage-id]');
  if(!el){ok('passage markup present',false);document.documentElement.setAttribute('data-results',R.join(' | '));return;}
  var id0=el.getAttribute('data-passage-id');
+ /* Ticket 5: the card fills most of the window. pytest resolves the CSS as
+    arithmetic (tests/test_card_width.py); this measures what a renderer actually
+    lays out, which is the half that can still be wrong -- a width that only
+    looks right in the source, or main's padding squeezing it back down. */
+ var th=document.querySelector('.thought');
+ var vwv=document.documentElement.clientWidth||window.innerWidth;
+ if(!th){ok('card measurable',false,'.thought missing');}
+ else{
+   var cw=th.getBoundingClientRect().width;
+   ok('card fills >=80% of the viewport', cw/vwv>=0.8, Math.round(cw)+'px of '+vwv+'px = '+Math.round(cw/vwv*100)+'%');
+   ok('card never wider than the window', cw<=vwv+0.5, Math.round(cw)+'px vs '+vwv+'px');
+ }
+ ok('no horizontal scrollbar', document.documentElement.scrollWidth<=vwv+1,
+    'scrollWidth '+document.documentElement.scrollWidth+' vs '+vwv);
  ok('app.js ran (theme applied)', document.documentElement.hasAttribute('data-theme'));
  var t=document.querySelector('[data-theme-toggle]'), b=document.documentElement.getAttribute('data-theme');
  t.click(); var a=document.documentElement.getAttribute('data-theme');
@@ -124,7 +138,11 @@ if ! curl -sf -o /dev/null "$BASE/__browser-test.html"; then
   exit 1
 fi
 
+# --window-size makes the card-width measurement representative of a laptop
+# rather than headless Chrome's small default; every other check here is about
+# content and behaviour, not layout, so the size cannot mask a failure.
 DOM=$(timeout 90 "$CHROME" --headless --disable-gpu --no-sandbox \
+      --window-size=1280,900 \
       --virtual-time-budget=15000 --dump-dom "$BASE/__browser-test.html" 2>/dev/null)
 RESULTS=$(printf '%s' "$DOM" | grep -oE 'data-results="[^"]*"' | head -1 \
           | sed 's/data-results="//;s/"$//' | sed 's/&gt;/>/g;s/&lt;/</g')
